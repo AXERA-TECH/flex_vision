@@ -1,0 +1,116 @@
+# =============================================================================
+# ppl-create requirement card (YAML version)
+#
+# Usage:
+#   1. Copy this file to input/<scene>.yaml (or edit this file directly); fill in only the items marked ★;
+#   2. Run: python3 data/skills/ppl-create/scripts/validate_input.py input/<scene>.yaml
+#   3. After validation passes, tell the Agent "create the scene from <scene>.yaml".
+#
+# Principles:
+#   - Write only "what you want"; do not write numbers such as IVPS grp/chn or VENC channel numbers (they may be omitted; the Agent assigns them);
+#   - links is the single source of truth for connections: nodes do not contain src; each connection is written once, in links;
+#   - sensors.resolved follows the sensor-adapt output entirely; the user must not fill it in by hand.
+# =============================================================================
+
+# ---------------------------------------------------------------- 1. Scene ★
+scene: <scene_name>                 # ★ scene name; generates src/media_<scene>/
+platform: AX650_emmc                # ★ target platform key
+ppl_type: video                     # video | imu_only
+baseline: media_front_ppl           # copy source; normally unchanged
+
+# ---------------------------------------------------------------- 2. Sensor ★ (delegated to sensor-adapt)
+# Write only model, count, and board type; dev/pipe/lane/raw/fps/tuning are recommended by sensor-adapt from the driver.
+sensors:
+  skill: sensor-adapt
+  board: AX650_emmc                 # ★ board type (may differ from platform; fill per the silkscreen/document on the board)
+  cameras:                          # ★ one entry per sensor type; use multiple entries for mixed sensors
+    - {model: <sensor_model>, count: <n>}
+  overrides:                        # optional; leave empty to use the driver recommendation
+    sync: none                      # none | pwm35 | gpio (multi-camera hardware sync)
+    sync_fps: 0
+  resolved:                         # ★ do not fill in by hand; the Agent fills it after running sensor-adapt
+    base_ini: ""                    # out/<sensor>/cfg_<sensor>_*.ini
+    drivers: []                     # libsns_*.so
+    tuning: []                      # tuning bin
+    cameras: []                     # [{cam,dev,pipe,rx,i2c,w,h,fps,raw,lanes}]
+
+# ---------------------------------------------------------------- 3. VIN
+# The whole section may be omitted: by default one pipe + chn0 is generated per camera from resolved.cameras (full frame, no crop).
+# When software composition (grid stitching) is needed, add one more **non-link** chn1 on the same pipe as the tap:
+# frames of a link channel are already consumed by the hardware direct connection, so user-space GetFrame cannot obtain them.
+vin:
+  pipes:
+    - {id: vin0, cam: 0, dev: 0, pipe: 0}
+  channels:
+    - {id: vin0.0, pipe: vin0, chn: 0, fps: 30,
+       crop: {w: 1944, h: 1944, anchor: center},   # delete crop if no cropping is needed
+       rotate: 0,                                   # 0 | 90 | 180 | 270
+       func: "main path input"}
+    # - {id: vin0.1, pipe: vin0, chn: 1, fps: 30, crop: {w: 1944, h: 1944, anchor: center},
+    #    func: "grid tap"}                          # required only for software composition
+
+# ---------------------------------------------------------------- 4. IVPS (delete the whole section if not needed)
+ivps:
+  groups:
+    - {id: ivps0, grp: 0, func: "camera0 distribution"}
+  channels:
+    # filter may be omitted, default [SCL]; use [SCL,VGP] when OSD is needed; use [SCL,SCL] for cascading
+    - {id: ivps0.0, group: ivps0, chn: 0, filter: [SCL], size: 1920x1080, fps: 30, func: "main stream"}
+    - {id: ivps0.1, group: ivps0, chn: 1, filter: [SCL], size: 1280x720, fps: 10, func: "SKEL input"}
+
+# ---------------------------------------------------------------- 5. VENC
+venc:
+  channels:
+    - {id: venc0, chn: 0, func: "camera0 main stream", codec: H265,
+       size: 1920x1080, fps: 30, rc: CBR, bitrate: 8192}
+    # gop may be omitted and defaults to fps; link/sendframe are decided by links, so they are not written here.
+    # The grid canvas channel (sw:merge sendframe) must carry a concrete canvas size, e.g. 2880x960 = 3 tiles of 960x960 in a row.
+
+# ---------------------------------------------------------------- 6. AI path
+ai:
+  skel:                             # object detection/classification
+    - {id: skel0, chn: 0, model: <model_dir>, size: <WxH>, fps: 10, func: "person detection"}
+  ives:                             # motion detection
+    - {id: ives0, chn: 0, size: 640x360, fps: 5, func: "motion detection"}
+  npu: {vNPU: disable}              # disable | enable
+
+# ---------------------------------------------------------------- 7. Overlay
+rgn:
+  - {id: osd0, func: "timestamp", type: time, target: <ivpsX.Y>}
+  - {id: rect0, func: "detection box", type: rect, target: <ivpsX.Y>}
+
+# ---------------------------------------------------------------- 8. Output
+output:
+  rtsp:
+    enable: true
+    port: 8554
+    streams:
+      - {id: rtsp0, venc: venc0, path: axstream0, audio: true}
+  uvc: {enable: false}
+  file: []                          # [{id: f0, venc: venc0, dir: /opt/data}]
+
+# ---------------------------------------------------------------- 9. Peripherals
+audio: {ai: true, ao: false}
+imu:   {enable: false, chip: scs3302}   # scs3302 | bmi088 | icm45686
+nt:    {enable: true, port: 9090}
+
+# ---------------------------------------------------------------- 10. link ★ (single source of truth for connections)
+# mode: link      = AX_SYS_Link hardware direct connection (VIN->IVPS / VIN->VENC / IVPS->IVPS / IVPS->VENC)
+#       frame     = user-space GetFrame/ReleaseFrame (VIN/IVPS -> SKEL/IVES/software compose)
+#       sendframe = VENC UNLINK, software SendFrame (sw:* -> VENC)
+#
+# Software grid composition (e.g. "crop three paths, stitch them, then encode") uses this fixed form:
+#   - the tap enters sw:merge via frame; sw:merge enters VENC via sendframe;
+#   - sw:merge is the fixed name of the software compose node; its input may be vinX.Y or ivpsX.Y;
+#   - the tap must be an independent non-link channel and must not reuse the path directly connected to VENC;
+#   - a VENC driven by sendframe must have no link upstream; its size is the compose canvas size.
+links:
+  - {from: <vinX.Y>, to: <vencN>, mode: link, func: "VIN directly connected to encoder"}
+  - {from: <vinX.Y>, to: <ivpsN>, mode: link}
+  - {from: <ivpsX.Y>, to: <skelN>, mode: frame}
+  # - {from: <vinX.1>, to: sw:merge, mode: frame, func: "grid tap"}
+  # - {from: sw:merge, to: <vencN>, mode: sendframe, func: "canvas to encoder"}
+
+# ---------------------------------------------------------------- 11. Acceptance
+accept:
+  - "<observable criterion, e.g. axstream0 streams 1920x1080>"

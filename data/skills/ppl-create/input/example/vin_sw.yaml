@@ -1,0 +1,89 @@
+# VIN→VENC 直通 + IVPS 软件送帧（T1 conditional 路径验证）
+#
+# 目的：在同一路 sensor 上同时验证两条非标准链路：
+#   1) VIN chn0 -> VENC chn0 硬件直连（chn0 + FBC LOSSY4 + stride 256 + 尺寸一致）
+#   2) VIN chn1 -> IVPS 缩放 -> 用户态 SendFrame -> VENC chn1（UNLINK，非 FBC 画布）
+
+scene: vin_sw
+platform: AX650_emmc
+ppl_type: video
+baseline: media_front_ppl
+
+sensors:
+  skill: sensor-adapt
+  board: AX650_emmc
+  cameras:
+    - {model: og02c10, count: 1}
+  overrides:
+    sync: none
+    sync_fps: 30
+  resolved:
+    base_ini: "data/skills/sensor-adapt/out/og02c10/cfg_og02c10_single_2lan.ini"
+    drivers: ["libsns_og02c10.so"]
+    tuning: ["OG02C10_sdr_t3dnr.bin"]
+    cameras:
+      - {cam: 0, dev: 0, pipe: 0, rx: 0, i2c: -1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+
+vin:
+  pipes:
+    - {id: vin_p0, cam: 0, dev: 0, pipe: 0, func: "direct link + ivps tap"}
+  channels:
+    - {id: vin0.0, pipe: vin_p0, chn: 0, size: 1600x1200, fps: 30,
+       fbc: true, compress: lossy4, func: "MAIN -> VENC chn0 direct link"}
+    - {id: vin0.1, pipe: vin_p0, chn: 1, size: 1600x1200, fps: 30,
+       fbc: true, compress: lossy4, func: "SUB1 -> IVPS g0"}
+
+ivps:
+  groups:
+    - {id: ivps_g0, grp: 0, src_size: 1600x1200, src_fps: 30, func: "scale for sendframe"}
+  channels:
+    - {id: ivps0.0, group: ivps_g0, chn: 0, filter: [SCL], size: 800x600, fps: 30,
+       func: "software sendframe source"}
+
+venc:
+  channels:
+    - {id: venc0, chn: 0, codec: H265, size: 1600x1200, fps: 30, rc: VBR, bitrate: 4096, gop: 60,
+       func: "VIN direct link"}
+    - {id: venc1, chn: 1, codec: H265, size: 800x600, fps: 30, rc: VBR, bitrate: 2048, gop: 60,
+       func: "software SendFrame (UNLINK)"}
+
+sw:
+  send:
+    kind: send
+    canvas: 800x600
+
+output:
+  rtsp:
+    enable: true
+    port: 8554
+    streams:
+      - {id: rtsp0, venc: venc0, path: axstream0, audio: false}
+      - {id: rtsp1, venc: venc1, path: axstream1, audio: false}
+  uvc: {enable: false}
+  file: []
+
+features:
+  - {id: direct, recipe: vin_venc_direct, params: {chn: 0, fbc: lossy4, stride: 256}}
+  - {id: swsend, recipe: sw_sendframe, params: {source: ivps0.0, fps: 30, canvas: 800x600}}
+
+links:
+  - {from: vin0.0, to: venc0, mode: link}
+  - {from: vin0.1, to: ivps_g0, mode: link}
+  - {from: ivps0.0, to: "sw:send", mode: frame}
+  - {from: "sw:send", to: venc1, mode: sendframe}
+
+constraints:
+  fps: 30
+  board_verify: true
+  must_not_change: ["src/sdk_hal", "src/common", "data/ini/*/*.ini", "Makefile", "Makefile.dynamic"]
+
+accept:
+  - "axstream0 1600x1200@30 H.265 可拉流（VIN 直连）"
+  - "axstream1 800x600@30 H.265 可拉流（用户态 SendFrame）"
+  - "/proc/ax_proc/vin/statistics chn0/chn1 计数递增，InFrmDrop=0"
+  - "/proc/ax_proc/venc chn0/chn1 STARTED，DropCnt=0"
+
+notes:
+  - "直连条件：chn0(MAIN) + FBC LOSSY4 + stride 256 + VENC 尺寸等于 VIN chn 尺寸"
+  - "软件送帧：IVPS 输出非 FBC NV12 -> SendFrame 到 UNLINK VENC，按 30fps 限速并释放帧"
+  - "两条链路共用 dev0/pipe0，验证同 pipe 多 chn 的 link 分配"

@@ -1,0 +1,175 @@
+# =============================================================================
+# pow_test — OG02C10 多目，VIN 双通道（主码流直连 VENC + sub 通道喂 SKEL/NPU）
+#
+# 需求（2026-12-09 修正）：
+#   1. ini 内 NPU 开关：[Skel] enable 0/1；
+#   2. 保留 [StereoDepth] 双目深度控制；带双目的组合只跑 30fps；
+#   3. 同一套代码由 ini 切换：8 目 30fps / 6 目 30fps / 6 目 60fps / 6+2 双目 30fps；
+#   4. 只有 6 目组合跑 60fps；60fps 使用库上最新 isp_proton og02c10 驱动
+#      （commit 2c5256411，2lane SyncSlave 60fps 为 setting index 12）。
+#
+# 拓扑（每个视频相机）：
+#   VIN pipeN chn0（FBC LOSSY，源分辨率） --link--> VENC[N] --> RTSP
+#   VIN pipeN chn1（非压缩，源分辨率）   --frame--> SKEL[N]  （仅 [Skel] enable=1 时创建）
+#   双目相机（stereo_left / stereo_right）只建 chn0，由 media_stereo 取帧做深度，不进 VENC/SKEL。
+# =============================================================================
+
+scene: pow_test
+platform: AX650_emmc
+ppl_type: video
+baseline: media_front_ppl
+
+goal: >
+  OG02C10 每 sensor 出两个 VIN 通道：chn0 按源分辨率 FBC LOSSY 直连 VENC 输出 H.264 主码流；
+  chn1 为非压缩源分辨率 tap，由用户态取帧送 SKEL 做 NPU 检测（结果只计数/日志）。
+  [Skel] enable 控制 NPU 通路的创建与销毁；[StereoDepth] enable 选 6+2 双目；
+  [sensor_top] sensor_num 选 6/8；[sensor_top] sync_fps 选 30/60（仅 6 目组合提供 60fps）。
+
+# ---------------------------------------------------------------- 传感器
+sensors:
+  skill: sensor-adapt
+  board: AX650_emmc
+  cameras:
+    - {model: og02c10, count: 8}
+  overrides:
+    sync: pwm35
+    sync_fps: 30
+  # resolved 取自已验证的 8 目 30fps 基线 cfg_og02c10_8cam_2lan.ini
+  # （dev/pipe/rx=索引，MCLK i/2，sdrSettingIndex=0 由驱动按 fFrameRate 自动选 30fps 表）。
+  # 6 目 60fps 变体使用 sync_fps=60 + sdrSettingIndex=12（库上最新驱动，见 notes）。
+  resolved:
+    base_ini: data/ini/ax650/cfg_og02c10_8cam_2lan.ini
+    drivers: [libsns_og02c10.so]
+    tuning: [OG02C10_sdr_t3dnr.bin]
+    cameras:
+      - {cam: 0, dev: 0, pipe: 0, rx: 0, i2c: 1, mclk: 0, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2, sdr_data_rate: 1499, setting_index: 0}
+      - {cam: 1, dev: 1, pipe: 1, rx: 1, i2c: 1, mclk: 0, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2, sdr_data_rate: 1499, setting_index: 0}
+      - {cam: 2, dev: 2, pipe: 2, rx: 2, i2c: 1, mclk: 1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2, sdr_data_rate: 1499, setting_index: 0}
+      - {cam: 3, dev: 3, pipe: 3, rx: 3, i2c: 1, mclk: 1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2, sdr_data_rate: 1499, setting_index: 0}
+      - {cam: 4, dev: 4, pipe: 4, rx: 4, i2c: 1, mclk: 2, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2, sdr_data_rate: 1499, setting_index: 0}
+      - {cam: 5, dev: 5, pipe: 5, rx: 5, i2c: 1, mclk: 2, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2, sdr_data_rate: 1499, setting_index: 0}
+      - {cam: 6, dev: 6, pipe: 6, rx: 6, i2c: 1, mclk: 3, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2, sdr_data_rate: 1499, setting_index: 0}
+      - {cam: 7, dev: 7, pipe: 7, rx: 7, i2c: 1, mclk: 3, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2, sdr_data_rate: 1499, setting_index: 0}
+
+# ---------------------------------------------------------------- VIN
+# 每个视频相机 2 个通道；[Skel] enable=0 时只有 chn0；双目相机只有 chn0。
+vin:
+  pipes:
+    - {id: vin0, cam: 0, dev: 0, pipe: 0}
+    - {id: vin1, cam: 1, dev: 1, pipe: 1}
+    - {id: vin2, cam: 2, dev: 2, pipe: 2}
+    - {id: vin3, cam: 3, dev: 3, pipe: 3}
+    - {id: vin4, cam: 4, dev: 4, pipe: 4}
+    - {id: vin5, cam: 5, dev: 5, pipe: 5}
+    - {id: vin6, cam: 6, dev: 6, pipe: 6}
+    - {id: vin7, cam: 7, dev: 7, pipe: 7}
+  channels:
+    - {id: vin0.0, pipe: vin0, chn: 0, fps: 30, fbc: lossy, depth: 1, func: "main path -> VENC0 link"}
+    - {id: vin0.1, pipe: vin0, chn: 1, fps: 30, fbc: none, depth: 2, func: "sub path -> SKEL0 frame"}
+    - {id: vin1.0, pipe: vin1, chn: 0, fps: 30, fbc: lossy, depth: 1, func: "main path -> VENC1 link"}
+    - {id: vin1.1, pipe: vin1, chn: 1, fps: 30, fbc: none, depth: 2, func: "sub path -> SKEL1 frame"}
+    - {id: vin2.0, pipe: vin2, chn: 0, fps: 30, fbc: lossy, depth: 1, func: "main path -> VENC2 link"}
+    - {id: vin2.1, pipe: vin2, chn: 1, fps: 30, fbc: none, depth: 2, func: "sub path -> SKEL2 frame"}
+    - {id: vin3.0, pipe: vin3, chn: 0, fps: 30, fbc: lossy, depth: 1, func: "main path -> VENC3 link"}
+    - {id: vin3.1, pipe: vin3, chn: 1, fps: 30, fbc: none, depth: 2, func: "sub path -> SKEL3 frame"}
+    - {id: vin4.0, pipe: vin4, chn: 0, fps: 30, fbc: lossy, depth: 1, func: "main path -> VENC4 link"}
+    - {id: vin4.1, pipe: vin4, chn: 1, fps: 30, fbc: none, depth: 2, func: "sub path -> SKEL4 frame"}
+    - {id: vin5.0, pipe: vin5, chn: 0, fps: 30, fbc: lossy, depth: 1, func: "main path -> VENC5 link"}
+    - {id: vin5.1, pipe: vin5, chn: 1, fps: 30, fbc: none, depth: 2, func: "sub path -> SKEL5 frame"}
+    - {id: vin6.0, pipe: vin6, chn: 0, fps: 30, fbc: lossy, depth: 1, func: "main path -> VENC6 link"}
+    - {id: vin6.1, pipe: vin6, chn: 1, fps: 30, fbc: none, depth: 2, func: "sub path -> SKEL6 frame"}
+    - {id: vin7.0, pipe: vin7, chn: 0, fps: 30, fbc: lossy, depth: 1, func: "main path -> VENC7 link"}
+    - {id: vin7.1, pipe: vin7, chn: 1, fps: 30, fbc: none, depth: 2, func: "sub path -> SKEL7 frame"}
+
+# ---------------------------------------------------------------- VENC
+# 本场景不建 IVPS / 多格拼接 / RGN / UVC / 音频；VENC 只收 VIN chn0 的硬件 link。
+# 6 目 60fps 变体与 30fps 同拓扑，只是 sync_fps=60 / sdrSettingIndex=12。
+venc:
+  channels:
+    - {id: venc0, chn: 0, func: "camera0 main", codec: H264, size: 1600x1200, fps: 30, rc: CBR, bitrate: 8192}
+    - {id: venc1, chn: 1, func: "camera1 main", codec: H264, size: 1600x1200, fps: 30, rc: CBR, bitrate: 8192}
+    - {id: venc2, chn: 2, func: "camera2 main", codec: H264, size: 1600x1200, fps: 30, rc: CBR, bitrate: 8192}
+    - {id: venc3, chn: 3, func: "camera3 main", codec: H264, size: 1600x1200, fps: 30, rc: CBR, bitrate: 8192}
+    - {id: venc4, chn: 4, func: "camera4 main", codec: H264, size: 1600x1200, fps: 30, rc: CBR, bitrate: 8192}
+    - {id: venc5, chn: 5, func: "camera5 main", codec: H264, size: 1600x1200, fps: 30, rc: CBR, bitrate: 8192}
+    - {id: venc6, chn: 6, func: "camera6 main", codec: H264, size: 1600x1200, fps: 30, rc: CBR, bitrate: 8192}
+    - {id: venc7, chn: 7, func: "camera7 main", codec: H264, size: 1600x1200, fps: 30, rc: CBR, bitrate: 8192}
+
+# ---------------------------------------------------------------- AI
+# [Skel] enable=0 时整段不创建（不建 VIN chn1、不建 SKEL 通道/线程）。
+ai:
+  skel:
+    - {id: skel0, chn: 0, model: 1024x576/full, size: 1600x1200, fps: 30, func: "camera0 detection"}
+    - {id: skel1, chn: 1, model: 1024x576/full, size: 1600x1200, fps: 30, func: "camera1 detection"}
+    - {id: skel2, chn: 2, model: 1024x576/full, size: 1600x1200, fps: 30, func: "camera2 detection"}
+    - {id: skel3, chn: 3, model: 1024x576/full, size: 1600x1200, fps: 30, func: "camera3 detection"}
+    - {id: skel4, chn: 4, model: 1024x576/full, size: 1600x1200, fps: 30, func: "camera4 detection"}
+    - {id: skel5, chn: 5, model: 1024x576/full, size: 1600x1200, fps: 30, func: "camera5 detection"}
+    - {id: skel6, chn: 6, model: 1024x576/full, size: 1600x1200, fps: 30, func: "camera6 detection"}
+    - {id: skel7, chn: 7, model: 1024x576/full, size: 1600x1200, fps: 30, func: "camera7 detection"}
+  npu: {vNPU: disable}
+
+# ---------------------------------------------------------------- 输出
+output:
+  rtsp:
+    enable: true
+    port: 8554
+    streams:
+      - {id: rtsp0, venc: venc0, path: axstream0, audio: false}
+      - {id: rtsp1, venc: venc1, path: axstream1, audio: false}
+      - {id: rtsp2, venc: venc2, path: axstream2, audio: false}
+      - {id: rtsp3, venc: venc3, path: axstream3, audio: false}
+      - {id: rtsp4, venc: venc4, path: axstream4, audio: false}
+      - {id: rtsp5, venc: venc5, path: axstream5, audio: false}
+      - {id: rtsp6, venc: venc6, path: axstream6, audio: false}
+      - {id: rtsp7, venc: venc7, path: axstream7, audio: false}
+  uvc: {enable: false}
+  file: []
+
+audio: {ai: false, ao: false}
+imu: {enable: false}
+nt: {enable: true, port: 9090}
+
+# ---------------------------------------------------------------- 连接
+links:
+  - {from: vin0.0, to: venc0, mode: link, func: "VIN chn0 direct to encoder"}
+  - {from: vin1.0, to: venc1, mode: link}
+  - {from: vin2.0, to: venc2, mode: link}
+  - {from: vin3.0, to: venc3, mode: link}
+  - {from: vin4.0, to: venc4, mode: link}
+  - {from: vin5.0, to: venc5, mode: link}
+  - {from: vin6.0, to: venc6, mode: link}
+  - {from: vin7.0, to: venc7, mode: link}
+  - {from: vin0.1, to: skel0, mode: frame, func: "VIN chn1 frame fetch -> SKEL sendFrame"}
+  - {from: vin1.1, to: skel1, mode: frame}
+  - {from: vin2.1, to: skel2, mode: frame}
+  - {from: vin3.1, to: skel3, mode: frame}
+  - {from: vin4.1, to: skel4, mode: frame}
+  - {from: vin5.1, to: skel5, mode: frame}
+  - {from: vin6.1, to: skel6, mode: frame}
+  - {from: vin7.1, to: skel7, mode: frame}
+
+# ---------------------------------------------------------------- ini 变体（同一场景代码）
+# 全部只改已有键，不新增解析字段：
+#   A 8 目 30fps NPU on : sensor_num=8, [StereoDepth] enable=0, [Skel] enable=1, sync_fps=30, sdrSettingIndex=0
+#   B 6 目 30fps NPU off: sensor_num=6, [StereoDepth] enable=0, [Skel] enable=0, sync_fps=30, sdrSettingIndex=0
+#   C 6 目 60fps NPU on : sensor_num=6, [StereoDepth] enable=0, [Skel] enable=1, sync_fps=60, sdrSettingIndex=12
+#   D 6+2 双目 30fps   : sensor_num=8, [StereoDepth] enable=1/left=6/right=7, [Skel] enable=1, sync_fps=30
+# 双目组合不提供 60fps；6+2 时 6/7 不建 VIN chn1、不建 SKEL6/7、不建 VENC6/7。
+
+accept:
+  - "8 目 30fps：VENC0..7 出流，axstream0..7 可拉流，H.264 1600x1200"
+  - "6 目 30fps NPU off：只有 VENC0..5，VIN 无 chn1，NPU 无 handle"
+  - "6 目 60fps：VENC0..5 实测帧率接近 60（依赖库上最新驱动 setting 12）"
+  - "6+2 双目 30fps：[StereoDepth] enable=1 left=6 right=7，VENC0..5 出流，深度线程有 processed 计数"
+  - "NPU on：[Skel] enable=1，VIN 每路 chn1 计数增长，SKEL 回调计数增长"
+  - "NPU off：[Skel] enable=0，/proc/ax_proc/vin/statistics 无 chn1，/proc/ax_proc/npu/top 无 handle，视频不受影响"
+  - "/proc/ax_proc/venc DropCnt=0（允许偶发），EncW/EncH=1600/1200"
+
+notes:
+  - "VIN→VENC 直连的实测前置条件：chn0(MAIN) + FBC LOSSY + VIN stride 256 对齐 + 尺寸一致；sdk_hal_sensor.c 已按 compressed=256 / uncompressed=128 对齐，无需改只读层。"
+  - "VIN chn1 是非 link tap，depth>=2；取帧后必须 ReleaseFrame，线程按帧周期限速。"
+  - "[Skel] enable=0 时本场景不创建 VIN chn1 / SKEL / 检测线程；不是只把 SKEL 通道置 disable。"
+  - "60fps 驱动：本地 isp_proton 已更新并支持 60fps setting，并重新编译 libsns_og02c10.so；2lane SyncSlave 60fps 的 setting index = 12，30fps 仍为 0（驱动按 fFrameRate 自动选表）。60fps 表必须配 sdrDataRate=1000Mbps（用 30fps 的 1499 会导致 VIN 无帧，已实测）。"
+  - "双目深度只保留控制参数，display=0；本场景不建多格画布，因此不做深度可视化叠图，且双目组合只跑 30fps。"
+  - "板上无 LAN 时部署走 串口；板子信息不写入仓库。"

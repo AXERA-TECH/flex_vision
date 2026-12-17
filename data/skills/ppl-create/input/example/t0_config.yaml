@@ -1,0 +1,45 @@
+# T0: 只改配置（单摄 1600x1200 -> IVPS 1280x720 -> H265）
+scene: ex_t0_config
+platform: AX650_emmc
+ppl_type: video
+baseline: media_front_ppl
+
+sensors:
+  skill: sensor-adapt
+  board: AX650_emmc
+  cameras:
+    - {model: og02c10, count: 1}
+  resolved:
+    base_ini: data/ini/ax650/cfg_og02c10_8cam_2lan.ini
+    cameras:
+      - {cam: 0, dev: 0, pipe: 0, rx: 0, i2c: 1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+
+vin:
+  pipes:
+    - {id: vin0, cam: 0, dev: 0, pipe: 0}
+  channels:
+    - {id: vin0.0, pipe: vin0, chn: 0, fps: 30, func: "main path"}
+
+ivps:
+  groups:
+    - {id: ivps0, grp: 0, src_size: 1600x1200}
+  channels:
+    - {id: ivps0.0, group: ivps0, chn: 0, filter: [SCL], size: 1280x720, fps: 30, func: "main stream"}
+
+venc:
+  channels:
+    - {id: venc0, chn: 0, codec: H265, size: 1280x720, fps: 30, rc: CBR, bitrate: 4096}
+
+output:
+  rtsp:
+    enable: true
+    port: 8554
+    streams:
+      - {id: rtsp0, venc: venc0, path: axstream0}
+
+links:
+  - {from: vin0.0, to: ivps0, mode: link}
+  - {from: ivps0.0, to: venc0, mode: link}
+
+accept:
+  - "axstream0 1280x720 30fps"

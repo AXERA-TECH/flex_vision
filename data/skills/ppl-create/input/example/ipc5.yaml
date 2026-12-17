@@ -1,0 +1,130 @@
+# 典型单摄 IPC：1 路 VIN chn -> IVPS 5 路分流（T1/T2 组合）
+#
+# 链路（全部来自同一路 1600x1200@30）：
+#   chn0 1600x1200@1  TDP     -> 定时 JPEG（OSD+框）
+#   chn1 1600x1200@12 VPP     -> SKEL 检测（库内缩放）+ 手动 JPEG（OSD+框）
+#   chn2 1600x1200@30 VPP     -> link VENC0 H265 主码流（OSD+框）
+#   chn3  800x600@30  VPP     -> link VENC1 H265 辅流1（OSD+框）
+#   chn4  400x300@30  VPP     -> SendFrame VENC2 辅流2（OSD+框）+ IVES MD
+
+scene: ipc5
+platform: AX650_emmc
+ppl_type: video
+baseline: media_front_ppl
+
+sensors:
+  skill: sensor-adapt
+  board: AX650_emmc
+  cameras:
+    - {model: og02c10, count: 1}
+  overrides:
+    sync: none
+    sync_fps: 30
+  resolved:
+    base_ini: "data/skills/sensor-adapt/out/og02c10/cfg_og02c10_single_2lan.ini"
+    drivers: ["libsns_og02c10.so"]
+    tuning: ["OG02C10_sdr_t3dnr.bin"]
+    cameras:
+      - {cam: 0, dev: 0, pipe: 0, rx: 0, i2c: -1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+
+vin:
+  pipes:
+    - {id: vin_p0, cam: 0, dev: 0, pipe: 0, func: "single pipe, one chn for 5-way fanout"}
+  channels:
+    - {id: vin0.0, pipe: vin_p0, chn: 0, size: 1600x1200, fps: 30,
+       fbc: true, compress: lossy4, func: "MAIN -> IVPS g0"}
+
+ivps:
+  groups:
+    - {id: ivps_g0, grp: 0, src_size: 1600x1200, src_fps: 30, func: "5-way fanout"}
+  channels:
+    - {id: ivps0.0, group: ivps_g0, chn: 0, filter: [SCL, VGP], size: 1600x1200, fps: 1,
+       role: jpeg_timed, func: "timed JPEG tap (TDP+OSD)"}
+    - {id: ivps0.1, group: ivps_g0, chn: 1, filter: [SCL, VGP], size: 1600x1200, fps: 12,
+       role: skel_tap, func: "SKEL + manual JPEG tap (VPP+OSD)"}
+    - {id: ivps0.2, group: ivps_g0, chn: 2, filter: [SCL, VGP], size: 1600x1200, fps: 30,
+       role: venc_main, func: "main stream (VPP+OSD)"}
+    - {id: ivps0.3, group: ivps_g0, chn: 3, filter: [SCL, VGP], size: 800x600, fps: 30,
+       role: venc_sub, func: "sub stream 1 (VPP+OSD)"}
+    - {id: ivps0.4, group: ivps_g0, chn: 4, filter: [SCL, VGP], size: 400x300, fps: 30,
+       role: ives_tap, func: "sub stream 2 via SendFrame + IVES MD (VPP+OSD)"}
+
+venc:
+  channels:
+    - {id: venc0, chn: 0, codec: H265, size: 1600x1200, fps: 30, rc: VBR, bitrate: 4096, gop: 60,
+       func: "main stream (link)"}
+    - {id: venc1, chn: 1, codec: H265, size: 800x600, fps: 30, rc: VBR, bitrate: 2048, gop: 60,
+       func: "sub stream 1 (link)"}
+    - {id: venc2, chn: 2, codec: H265, size: 400x300, fps: 30, rc: VBR, bitrate: 1024, gop: 60,
+       func: "sub stream 2 (sendframe)"}
+
+ai:
+  skel:
+    - {id: skel0, chn: 0, model: "/opt/etc/skelModels/1024x576/full", size: 1600x1200, fps: 12,
+       func: "detection -> boxes on all outputs"}
+  ives:
+    - {id: ives0, chn: 0, size: 384x288, fps: 5, func: "motion detection on chn4"}
+  npu: {vNPU: disable}
+
+rgn:
+  - {id: osd0, handle: 0, type: time, target: ivps0.0}
+  - {id: box0, handle: 1, type: rect, target: ivps0.0}
+  - {id: osd1, handle: 2, type: time, target: ivps0.1}
+  - {id: box1, handle: 3, type: rect, target: ivps0.1}
+  - {id: osd2, handle: 4, type: time, target: ivps0.2}
+  - {id: box2, handle: 5, type: rect, target: ivps0.2}
+  - {id: osd3, handle: 6, type: time, target: ivps0.3}
+  - {id: box3, handle: 7, type: rect, target: ivps0.3}
+  - {id: osd4, handle: 8, type: time, target: ivps0.4}
+  - {id: box4, handle: 9, type: rect, target: ivps0.4}
+
+sw:
+  send:
+    kind: send
+    canvas: 400x300
+
+output:
+  rtsp:
+    enable: true
+    port: 8554
+    streams:
+      - {id: rtsp0, venc: venc0, path: axstream0, audio: false}
+      - {id: rtsp1, venc: venc1, path: axstream1, audio: false}
+      - {id: rtsp2, venc: venc2, path: axstream2, audio: false}
+  uvc: {enable: false}
+  file: []
+
+features:
+  - {id: fanout, recipe: fanout_ivps}
+  - {id: skel, recipe: skel_infer, params: {source: ivps0.1, model: "/opt/etc/skelModels/1024x576/full", fps: 12}}
+  - {id: timed_jpeg, recipe: jpeg_manual, params: {source: ivps0.0, fps: 1, timed: true, quality: 90}}
+  - {id: manual_jpeg, recipe: jpeg_manual, params: {source: ivps0.1, trigger: capjpeg, quality: 90}}
+  - {id: sendframe, recipe: sw_sendframe, params: {source: ivps0.4, canvas: 400x300}}
+  - {id: md, recipe: skel_infer, params: {note: "IVES MD on chn4"}}
+
+links:
+  - {from: vin0.0, to: ivps_g0, mode: link}
+  - {from: ivps0.1, to: skel0, mode: frame}
+  - {from: ivps0.4, to: ives0, mode: frame}
+  - {from: ivps0.2, to: venc0, mode: link}
+  - {from: ivps0.3, to: venc1, mode: link}
+  - {from: ivps0.4, to: "sw:send", mode: frame}
+  - {from: "sw:send", to: venc2, mode: sendframe}
+
+constraints:
+  fps: 30
+  board_verify: true
+  must_not_change: ["src/sdk_hal", "src/common", "data/ini/*/*.ini", "Makefile", "Makefile.dynamic"]
+
+accept:
+  - "axstream0 1600x1200@30 / axstream1 800x600@30 / axstream2 400x300@30 可同时拉流"
+  - "SKEL 回调计数增长（12fps tap）"
+  - "IVES MD 处理计数增长"
+  - "定时 JPEG 每秒一张；capjpeg 手动抓拍一张"
+  - "五路输出均带时间戳 OSD；检测到目标时画框"
+
+notes:
+  - "chn0 使用 TDP（FBC）+ filter1 OSD；定时 JPEG 走 JpegEncodeOneFrame"
+  - "chn1 12fps VPP tap 同时供 SKEL 与手动 JPEG"
+  - "chn4 非 link：软件线程同时 SendFrame 到 VENC2 与 IVES MD"
+  - "1600x1200 的 OSD 叠加级用 VPP（VGP 会停摆，PC-22）"

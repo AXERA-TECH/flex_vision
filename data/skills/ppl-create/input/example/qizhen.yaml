@@ -1,0 +1,140 @@
+# qizhen：5 路 cam，VIN 侧居中裁剪一半分辨率，单路直连编码 + 可选 IVPS 宫格拼接
+#
+# 链路：
+#   cam i (1600x1200) -> dev i ROI (400,300,800,600) 居中裁剪 -> pipe i 800x600
+#     -> VIN chn i 800x600 FBC -> VENC chn i (H.265, link)          -> axstream<i>
+#     -> 同一 chn 的帧再给 IVPS grp i -> chn0 缩放到 480x360 (非 link) -> 宫格合成
+#   [multiGrideDisplay] enable=1 时：5 个 tile 拼成 1440x720 -> VENC chn5 -> axstream5
+#
+# 说明：
+#   - "VIN 侧裁剪"用 DEV 的 image region 实现（每 cam 一个 dev，ROI 即裁剪窗口），
+#     比运行时 AX_VIN_SetChnCrop 更可靠（见 platform-constraints I-05 / PC-117）。
+#   - 宫格开关走既有 ini 键 [multiGrideDisplay] enable，不新增 parser 字段。
+
+scene: qizhen
+platform: AX650_emmc
+ppl_type: video
+baseline: media_front_ppl
+
+sensors:
+  skill: sensor-adapt
+  board: AX650_emmc
+  cameras:
+    - {model: og02c10, count: 5}
+  overrides:
+    sync: pwm35          # PWM 同步
+    sync_fps: 30
+  resolved:
+    base_ini: "data/skills/sensor-adapt/out/og02c10/cfg_og02c10_single_2lan.ini"
+    drivers: ["libsns_og02c10.so"]
+    tuning: ["OG02C10_sdr_t3dnr.bin"]
+    cameras:
+      - {cam: 0, dev: 0, pipe: 0, rx: 0, i2c: -1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+      - {cam: 1, dev: 1, pipe: 1, rx: 1, i2c: -1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+      - {cam: 2, dev: 2, pipe: 2, rx: 2, i2c: -1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+      - {cam: 3, dev: 3, pipe: 3, rx: 3, i2c: -1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+      - {cam: 4, dev: 4, pipe: 4, rx: 4, i2c: -1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+
+vin:
+  pipes:
+    - {id: vin_p0, cam: 0, dev: 0, pipe: 0, func: "center crop then encode/grid"}
+    - {id: vin_p1, cam: 1, dev: 1, pipe: 1, func: "center crop then encode/grid"}
+    - {id: vin_p2, cam: 2, dev: 2, pipe: 2, func: "center crop then encode/grid"}
+    - {id: vin_p3, cam: 3, dev: 3, pipe: 3, func: "center crop then encode/grid"}
+    - {id: vin_p4, cam: 4, dev: 4, pipe: 4, func: "center crop then encode/grid"}
+  channels:
+    - {id: vin0.0, pipe: vin_p0, chn: 0, size: 800x600, crop: {w: 800, h: 600}, fps: 30,
+       fbc: true, compress: lossy4, func: "center 800x600 -> VENC chn0 + IVPS g0"}
+    - {id: vin1.0, pipe: vin_p1, chn: 0, size: 800x600, crop: {w: 800, h: 600}, fps: 30,
+       fbc: true, compress: lossy4, func: "center 800x600 -> VENC chn1 + IVPS g1"}
+    - {id: vin2.0, pipe: vin_p2, chn: 0, size: 800x600, crop: {w: 800, h: 600}, fps: 30,
+       fbc: true, compress: lossy4, func: "center 800x600 -> VENC chn2 + IVPS g2"}
+    - {id: vin3.0, pipe: vin_p3, chn: 0, size: 800x600, crop: {w: 800, h: 600}, fps: 30,
+       fbc: true, compress: lossy4, func: "center 800x600 -> VENC chn3 + IVPS g3"}
+    - {id: vin4.0, pipe: vin_p4, chn: 0, size: 800x600, crop: {w: 800, h: 600}, fps: 30,
+       fbc: true, compress: lossy4, func: "center 800x600 -> VENC chn4 + IVPS g4"}
+
+ivps:
+  groups:
+    - {id: ivps_g0, grp: 0, src_size: 800x600, src_fps: 30, func: "grid tile source"}
+    - {id: ivps_g1, grp: 1, src_size: 800x600, src_fps: 30, func: "grid tile source"}
+    - {id: ivps_g2, grp: 2, src_size: 800x600, src_fps: 30, func: "grid tile source"}
+    - {id: ivps_g3, grp: 3, src_size: 800x600, src_fps: 30, func: "grid tile source"}
+    - {id: ivps_g4, grp: 4, src_size: 800x600, src_fps: 30, func: "grid tile source"}
+  channels:
+    - {id: ivps0.0, group: ivps_g0, chn: 0, filter: [SCL], size: 480x360, fps: 30, func: "tile 0 (non-link)"}
+    - {id: ivps1.0, group: ivps_g1, chn: 0, filter: [SCL], size: 480x360, fps: 30, func: "tile 1 (non-link)"}
+    - {id: ivps2.0, group: ivps_g2, chn: 0, filter: [SCL], size: 480x360, fps: 30, func: "tile 2 (non-link)"}
+    - {id: ivps3.0, group: ivps_g3, chn: 0, filter: [SCL], size: 480x360, fps: 30, func: "tile 3 (non-link)"}
+    - {id: ivps4.0, group: ivps_g4, chn: 0, filter: [SCL], size: 480x360, fps: 30, func: "tile 4 (non-link)"}
+
+venc:
+  channels:
+    - {id: venc0, chn: 0, codec: H265, size: 800x600, fps: 30, rc: CBR, bitrate: 2048, gop: 60, func: "cam0 (link)"}
+    - {id: venc1, chn: 1, codec: H265, size: 800x600, fps: 30, rc: CBR, bitrate: 2048, gop: 60, func: "cam1 (link)"}
+    - {id: venc2, chn: 2, codec: H265, size: 800x600, fps: 30, rc: CBR, bitrate: 2048, gop: 60, func: "cam2 (link)"}
+    - {id: venc3, chn: 3, codec: H265, size: 800x600, fps: 30, rc: CBR, bitrate: 2048, gop: 60, func: "cam3 (link)"}
+    - {id: venc4, chn: 4, codec: H265, size: 800x600, fps: 30, rc: CBR, bitrate: 2048, gop: 60, func: "cam4 (link)"}
+    - {id: venc5, chn: 5, codec: H265, size: 1440x720, fps: 30, rc: CBR, bitrate: 4096, gop: 60, func: "grid canvas (sendframe)"}
+
+sw:
+  merge:
+    kind: merge
+    canvas: 1440x720
+    grid: {cols: 3, rows: 2}
+
+output:
+  rtsp:
+    enable: true
+    port: 8554
+    streams:
+      - {id: rtsp0, venc: venc0, path: axstream0, audio: false}
+      - {id: rtsp1, venc: venc1, path: axstream1, audio: false}
+      - {id: rtsp2, venc: venc2, path: axstream2, audio: false}
+      - {id: rtsp3, venc: venc3, path: axstream3, audio: false}
+      - {id: rtsp4, venc: venc4, path: axstream4, audio: false}
+      - {id: rtsp5, venc: venc5, path: axstream5, audio: false}
+  uvc: {enable: false}
+  file: []
+
+features:
+  - {id: vin_crop, recipe: crop_vin_dev, params: {w: 800, h: 600, anchor: center}}
+  - {id: direct, recipe: vin_venc_direct}
+  - {id: fanout, recipe: fanout_ivps}
+  - {id: grid, recipe: grid_merge, params: {canvas: 1440x720, cols: 3, rows: 2, source: ivps0.0..ivps4.0}}
+
+links:
+  - {from: vin0.0, to: venc0, mode: link}
+  - {from: vin1.0, to: venc1, mode: link}
+  - {from: vin2.0, to: venc2, mode: link}
+  - {from: vin3.0, to: venc3, mode: link}
+  - {from: vin4.0, to: venc4, mode: link}
+  - {from: vin0.0, to: ivps_g0, mode: link}
+  - {from: vin1.0, to: ivps_g1, mode: link}
+  - {from: vin2.0, to: ivps_g2, mode: link}
+  - {from: vin3.0, to: ivps_g3, mode: link}
+  - {from: vin4.0, to: ivps_g4, mode: link}
+  - {from: ivps0.0, to: "sw:merge", mode: frame}
+  - {from: ivps1.0, to: "sw:merge", mode: frame}
+  - {from: ivps2.0, to: "sw:merge", mode: frame}
+  - {from: ivps3.0, to: "sw:merge", mode: frame}
+  - {from: ivps4.0, to: "sw:merge", mode: frame}
+  - {from: "sw:merge", to: venc5, mode: sendframe}
+
+constraints:
+  fps: 30
+  board_verify: true
+  must_not_change: ["src/sdk_hal", "src/common", "data/ini/*/*.ini", "Makefile", "Makefile.dynamic"]
+
+accept:
+  - "5 路 VIN dev 各 30fps，InFrmDrop=0"
+  - "每路 RTSP axstream0..4 为 800x600@30，画面为原始画面中心一半（居中裁剪）"
+  - "开启宫格时 axstream5 为 1440x720@30，5 个 tile 与单路画面一致"
+  - "VENC 每路 FrmEnc / StrmGet 递增，DropCnt=0"
+  - "VLC/ffprobe 可同时拉 6 路不花屏"
+
+notes:
+  - "VIN 裁剪通过 DEV ROI：sensor 输出 1600x1200，dev 取 (400,300,800,600)"
+  - "crop 后每路 800x600 满足直通条件（FBC LOSSY4 + stride 256 + 尺寸一致）"
+  - "宫格 tile 480x360，3x2 画布 1440x720，第 6 格留黑"
+  - "同一 VIN chn 同时 link VENC 与 IVPS；若 SDK 不允许双 link，则回退为 VIN→IVPS→VENC"

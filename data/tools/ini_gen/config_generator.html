@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>flex_vision ini 配置生成器</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --line:#e2e5ea; --acc:#2563eb; --mut:#6b7280; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; background:var(--bg); color:#1f2937; }
+  header { background:#0f172a; color:#fff; padding:16px 24px; }
+  header h1 { margin:0 0 4px; font-size:18px; }
+  header p { margin:0; color:#94a3b8; font-size:12.5px; }
+  main { max-width:1080px; margin:20px auto; padding:0 16px; display:grid; grid-template-columns: 1fr; gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+  .card h2 { margin:0 0 12px; font-size:15px; border-bottom:1px solid var(--line); padding-bottom:8px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px 14px; }
+  label.field { display:flex; flex-direction:column; gap:4px; font-size:12.5px; color:#374151; }
+  label.field span { color:var(--mut); }
+  input,select { padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; width:100%; background:#fff; }
+  input:focus,select:focus { outline:2px solid var(--acc); outline-offset:-1px; }
+  .toolbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  button { cursor:pointer; border:none; border-radius:6px; padding:8px 14px; font-size:13px; background:var(--acc); color:#fff; }
+  button.ghost { background:#fff; color:#374151; border:1px solid #cbd5e1; }
+  details.sensor { border:1px solid var(--line); border-radius:8px; margin-bottom:10px; }
+  details.sensor > summary { padding:10px 14px; cursor:pointer; font-weight:600; font-size:13.5px; background:#f8fafc; }
+  details.sensor .body { padding:12px 14px; }
+  fieldset { border:1px solid var(--line); border-radius:8px; margin:10px 0; padding:10px 12px; }
+  fieldset legend { font-size:12.5px; color:var(--mut); padding:0 6px; }
+  textarea { width:100%; height:480px; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; border:1px solid #cbd5e1; border-radius:8px; padding:12px; background:#0b1220; color:#d7e2f0; resize:vertical; }
+  .hint { color:var(--mut); font-size:12px; }
+  .row { display:flex; gap:10px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
+  code { background:#eef2f7; padding:1px 5px; border-radius:4px; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>flex_vision ini 配置生成器</h1>
+  <p>在 PC 上填写摄像头 / 编码 / 模块开关参数，生成 <code>cfg_*.ini</code>。离线可用，无外部依赖。</p>
+</header>
+
+<main>
+  <div class="card">
+    <h2>0 · 快速开始</h2>
+    <div class="row">
+      <label class="field" style="min-width:280px"><span>预设方案</span>
+        <select id="preset">
+          <option value="blank">空白（1 路，手动填写）</option>
+          <option value="mis20s1">mis20s1 双摄 · AX615 2-lane 1080p</option>
+          <option value="imx678">imx678 四摄 · AX650 4-lane 4K</option>
+          <option value="os08a20">os08a20 双摄 · AX650 4-lane 4K</option>
+        </select>
+      </label>
+      <label class="field" style="min-width:140px"><span>平台</span>
+        <select id="platform">
+          <option value="ax615">AX615（≤4 路）</option>
+          <option value="ax650">AX650（≤8 路）</option>
+        </select>
+      </label>
+      <label class="field" style="min-width:120px"><span>摄像头数量 sensor_num</span>
+        <input id="sensor_num" type="number" min="1" max="8" value="1">
+      </label>
+      <button id="apply" class="ghost">应用数量</button>
+    </div>
+    <p class="hint">选择预设会一并填充全局参数与每路 sensor 字段；改数量后点“应用数量”重建 sensor 面板。</p>
+  </div>
+
+  <div class="card">
+    <h2>1 · 全局与输出</h2>
+    <div class="grid">
+      <label class="field"><span>[path] tuning_bin_path</span><input id="g_tuning_bin_path" value="/opt/etc/"></label>
+      <label class="field"><span>[path] sns_drv_path</span><input id="g_sns_drv_path" value="/opt/lib/"></label>
+      <label class="field"><span>[ppl_des] ppl_type</span>
+        <select id="g_ppl_type"><option value="0">0 视频</option><option value="5">5 仅 IMU</option></select></label>
+      <label class="field"><span>[Encode] nEncoderType</span>
+        <select id="g_nEncoderType"><option value="0">0 H264</option><option value="1" selected>1 H265</option><option value="2">2 JPEG</option></select></label>
+      <label class="field"><span>[Encode] enRcMode</span>
+        <select id="g_enRcMode"><option value="1" selected>1 CBR</option><option value="2">2 VBR</option><option value="3">3 AVBR</option><option value="5">5 CVBR</option><option value="6">6 FIXQP</option></select></label>
+      <label class="field"><span>[Encode] u32Bitrate (Kbps)</span><input id="g_u32Bitrate" type="number" value="4096"></label>
+      <label class="field"><span>[Encode] stream_out_mode</span>
+        <select id="g_stream_out_mode"><option value="0" selected>0 RTSP</option><option value="1">1 UVC</option></select></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2 · 模块开关</h2>
+    <div class="grid">
+      <label class="field"><span>[multiGrideDisplay] enable（拼接）</span>
+        <select id="m_grid"><option value="1" selected>1 开</option><option value="0">0 关</option></select></label>
+      <label class="field"><span>[Skel] enable（人体/车辆检测）</span>
+        <select id="m_skel"><option value="1" selected>1 开</option><option value="0">0 关</option></select></label>
+      <label class="field"><span>[Ives] enable（运动检测）</span>
+        <select id="m_ives"><option value="1" selected>1 开</option><option value="0">0 关</option></select></label>
+      <label class="field"><span>[IMU] enable</span>
+        <select id="m_imu"><option value="0" selected>0 关</option><option value="1">1 开</option></select></label>
+      <label class="field"><span>[IMU] chip_type</span>
+        <select id="g_imu_type"><option value="0">0 无</option><option value="1">1 SCS3302</option><option value="2">2 BMI088</option><option value="3">3 ICM45686</option></select></label>
+      <label class="field"><span>[IMU] dev_path</span><input id="g_imu_dev" value=""></label>
+      <label class="field"><span>[StereoDepth] enable</span>
+        <select id="m_stereo"><option value="0" selected>0 关</option><option value="1">1 开</option></select></label>
+    </div>
+    <p class="hint">[Skel]/[Ives] enable=0 时不建对应 IVPS tap / 公共池 / RGN / 线程；[multiGrideDisplay] enable=0 时不建拼接 tap 与 VENC 画布通道。二者缺省都为 1。</p>
+  </div>
+
+  <div class="card">
+    <h2>3 · 每路 Sensor</h2>
+    <div class="row">
+      <button id="copy0" class="ghost">把 sensor0 的值复制到其余路</button>
+      <span class="hint">（复制后记得改各路的 nDevNode / nResetGpio / nRxDev / nDevId / nPipeId 等硬件接线）</span>
+    </div>
+    <div id="sensors"></div>
+  </div>
+
+  <div class="card">
+    <h2>4 · 生成结果</h2>
+    <div class="toolbar" style="margin-bottom:10px">
+      <button id="gen">生成 ini</button>
+      <button id="dl" class="ghost">下载 .ini</button>
+      <button id="cp" class="ghost">复制</button>
+      <input id="fname" value="cfg_generated.ini" style="width:220px">
+    </div>
+    <textarea id="out" spellcheck="false" placeholder="点「生成 ini」后这里显示配置文本。"></textarea>
+  </div>
+</main>
+
+<script>
+"use strict";
+
+const SENSOR_FIELDS = [
+  // [group, key, label, default]
+  ["identity","sdrSensorTuningBinName","SDR tuning bin","null.bin"],
+  ["identity","hdrSensorTuningBinName","HDR tuning bin","null.bin"],
+  ["identity","nSensorObjName","sensor obj 符号","gSnsxxxxObj"],
+  ["identity","nSensorLibName","sensor .so 库名","libsns_xxxx.so"],
+  ["identity","sdrSettingIndex","sdrSettingIndex",0],
+  ["identity","hdrSettingIndex","hdrSettingIndex",0],
+  ["identity","eMasterSlaveSel","eMasterSlaveSel",0],
+  ["bus","nBusType","nBusType (0 I2C / 1 SPI)",0],
+  ["bus","nDevNode","nDevNode (I2C 总线号，-1 用板级默认)",1],
+  ["bus","nResetGpio","nResetGpio (复位脚，-1 用板级默认)",-1],
+  ["bus","nI2cAddr","nI2cAddr",0],
+  ["bus","nImgVc","nImgVc",0],
+  ["clock","nSnsClkIdx","nSnsClkIdx (MCLK 源)",0],
+  ["clock","eSnsClkRate","eSnsClkRate (Hz)",24000000],
+  ["vin","nRxDev","nRxDev",0],
+  ["vin","nDevId","nDevId",0],
+  ["vin","nPipeId","nPipeId",0],
+  ["mipi","eInputMode","eInputMode (0 MIPI)",0],
+  ["mipi","ePhyMode","ePhyMode (0 DPHY / 1 CPHY)",0],
+  ["mipi","eLaneNum","eLaneNum (2/4)",4],
+  ["mipi","sdrDataRate","sdrDataRate (Mbps/lane)",720],
+  ["mipi","hdrDataRate","hdrDataRate (Mbps/lane)",720],
+  ["mipi","nDataLaneMap0","nDataLaneMap0",0],
+  ["mipi","nDataLaneMap1","nDataLaneMap1",1],
+  ["mipi","nDataLaneMap2","nDataLaneMap2",3],
+  ["mipi","nDataLaneMap3","nDataLaneMap3",4],
+  ["mipi","nClkLane0","nClkLane0",2],
+  ["mipi","nClkLane1","nClkLane1",5],
+  ["image","nWidth","nWidth",1920],
+  ["image","nHeight","nHeight",1080],
+  ["image","eSnsMode","eSnsMode (1 SDR / 2 HDR)",1],
+  ["image","eRawType","eRawType (8/10/12/14/16)",10],
+  ["image","bAiIspEnable","bAiIspEnable (AI-ISP)",0],
+  ["image","bLdcEnable","bLdcEnable (GDC/LDC)",0],
+];
+
+const GROUPS = {
+  identity:"Sensor identity（身份 / tuning bin）",
+  bus:"I2C 总线接线",
+  clock:"MCLK 时钟",
+  vin:"VIN 设备映射",
+  mipi:"MIPI 物理层",
+  image:"图像 / 模式 / 使能",
+};
+
+const DEFAULT_SENSOR = Object.fromEntries(SENSOR_FIELDS.map(f => [f[1], f[3]]));
+
+const PRESETS = {
+  blank: { global:{}, sensors:[{}] },
+  mis20s1: {
+    global:{ g_sns_drv_path:"/opt/lib/" },
+    sensors:[
+      { sdrSensorTuningBinName:"mis20s1_sdr_t_aiisp_reduce_fps.bin",
+        hdrSensorTuningBinName:"mis20s1_hdr_t_aiisp_fix_ratio.bin",
+        nSensorObjName:"gSnsmis20s1Obj", nSensorLibName:"libsns_mis20s1.so",
+        sdrSettingIndex:0, hdrSettingIndex:1, eMasterSlaveSel:0,
+        nBusType:0, nDevNode:1, nResetGpio:70, nSnsClkIdx:0, eSnsClkRate:27000000,
+        nRxDev:0, nDevId:0, nPipeId:0,
+        eInputMode:0, ePhyMode:0, eLaneNum:2, sdrDataRate:792, hdrDataRate:792,
+        nDataLaneMap0:0,nDataLaneMap1:1,nDataLaneMap2:3,nDataLaneMap3:4,nClkLane0:2,nClkLane1:5,
+        nWidth:1920, nHeight:1080, eSnsMode:1, eRawType:10, bAiIspEnable:1, bLdcEnable:0 },
+      { sdrSensorTuningBinName:"mis20s1_sdr_t_aiisp_reduce_fps.bin",
+        hdrSensorTuningBinName:"mis20s1_hdr_t_aiisp_fix_ratio.bin",
+        nSensorObjName:"gSnsmis20s1Obj", nSensorLibName:"libsns_mis20s1.so",
+        sdrSettingIndex:0, hdrSettingIndex:1, eMasterSlaveSel:0,
+        nBusType:0, nDevNode:0, nResetGpio:-1, nSnsClkIdx:0, eSnsClkRate:27000000,
+        nRxDev:1, nDevId:1, nPipeId:1,
+        eInputMode:0, ePhyMode:0, eLaneNum:2, sdrDataRate:792, hdrDataRate:792,
+        nDataLaneMap0:0,nDataLaneMap1:1,nDataLaneMap2:3,nDataLaneMap3:4,nClkLane0:2,nClkLane1:5,
+        nWidth:1920, nHeight:1080, eSnsMode:1, eRawType:10, bAiIspEnable:1, bLdcEnable:0 },
+    ],
+  },
+  imx678: {
+    global:{ g_sns_drv_path:"/soc/lib/" },
+    sensors: Array.from({length:4}, (_,i)=>{
+      const rx=[0,2,4,6][i], dev=[0,2,4,6][i], pipe=[0,2,4,6][i];
+      const i2c=[1,2,3,9][i], gpio=[64,65,22,135][i];
+      return {
+        sdrSensorTuningBinName:"null.bin", hdrSensorTuningBinName:"null.bin",
+        nSensorObjName:"gSnsimx678Obj", nSensorLibName:"libsns_imx678.so",
+        sdrSettingIndex:0, hdrSettingIndex:4, eMasterSlaveSel:0, eRawType:10,
+        nBusType:0, nDevNode:i2c, nResetGpio:gpio, nSnsClkIdx:0, eSnsClkRate:24000000,
+        nRxDev:rx, nDevId:dev, nPipeId:pipe,
+        eInputMode:0, ePhyMode:0, eLaneNum:4, sdrDataRate:891, hdrDataRate:1440,
+        nDataLaneMap0:0,nDataLaneMap1:1,nDataLaneMap2:2,nDataLaneMap3:3,nClkLane0:1,nClkLane1:0,
+        nWidth:3840, nHeight:2160, eSnsMode:1, bAiIspEnable:0, bLdcEnable:0,
+      };
+    }),
+  },
+  os08a20: {
+    global:{ g_sns_drv_path:"/opt/lib/" },
+    sensors:[
+      { sdrSensorTuningBinName:"os08a20_sdr_ai3d_t2dnr.bin",
+        hdrSensorTuningBinName:"os08a20_hdr_2x_ainr.bin",
+        nSensorObjName:"gSnsos08a20Obj", nSensorLibName:"libsns_os08a20.so",
+        sdrSettingIndex:0, hdrSettingIndex:3, eMasterSlaveSel:0, eRawType:10,
+        nBusType:0, nDevNode:-1, nResetGpio:-1, nSnsClkIdx:0, eSnsClkRate:24000000,
+        nRxDev:0, nDevId:0, nPipeId:0,
+        eInputMode:0, ePhyMode:0, eLaneNum:4, sdrDataRate:1440, hdrDataRate:1440,
+        nDataLaneMap0:0,nDataLaneMap1:1,nDataLaneMap2:2,nDataLaneMap3:3,nClkLane0:1,nClkLane1:0,
+        nWidth:3840, nHeight:2160, eSnsMode:2, bAiIspEnable:1, bLdcEnable:0 },
+      { sdrSensorTuningBinName:"os08a20_sdr_ai3d_t2dnr.bin",
+        hdrSensorTuningBinName:"os08a20_hdr_2x_ainr.bin",
+        nSensorObjName:"gSnsos08a20Obj", nSensorLibName:"libsns_os08a20.so",
+        sdrSettingIndex:0, hdrSettingIndex:3, eMasterSlaveSel:0, eRawType:10,
+        nBusType:0, nDevNode:-1, nResetGpio:-1, nSnsClkIdx:0, eSnsClkRate:24000000,
+        nRxDev:4, nDevId:4, nPipeId:3,
+        eInputMode:0, ePhyMode:0, eLaneNum:4, sdrDataRate:1440, hdrDataRate:1440,
+        nDataLaneMap0:0,nDataLaneMap1:1,nDataLaneMap2:2,nDataLaneMap3:3,nClkLane0:1,nClkLane1:0,
+        nWidth:3840, nHeight:2160, eSnsMode:2, bAiIspEnable:1, bLdcEnable:0 },
+    ],
+  },
+};
+
+let currentSensors = 1;
+
+const $ = id => document.getElementById(id);
+
+function renderSensorPanels() {
+  const n = parseInt($("sensor_num").value, 10) || 1;
+  currentSensors = n;
+  const wrap = $("sensors");
+  wrap.innerHTML = "";
+  for (let i = 0; i < n; i++) {
+    const det = document.createElement("details");
+    det.className = "sensor";
+    det.open = (i === 0);
+    const summary = document.createElement("summary");
+    summary.textContent = `sensor${i}`;
+    det.appendChild(summary);
+    const body = document.createElement("div");
+    body.className = "body";
+    let lastGroup = "";
+    let fs;
+    for (const [group, key, label, def] of SENSOR_FIELDS) {
+      if (group !== lastGroup) {
+        fs = document.createElement("fieldset");
+        const lg = document.createElement("legend");
+        lg.textContent = GROUPS[group];
+        fs.appendChild(lg);
+        body.appendChild(fs);
+        lastGroup = group;
+      }
+      const lab = document.createElement("label");
+      lab.className = "field";
+      lab.style.minWidth = "0";
+      const sp = document.createElement("span");
+      sp.textContent = label;
+      const inp = document.createElement("input");
+      inp.id = `s${i}_${key}`;
+      inp.value = def;
+      lab.appendChild(sp); lab.appendChild(inp); fs.appendChild(lab);
+    }
+    det.appendChild(body);
+    wrap.appendChild(det);
+  }
+}
+
+function setSensorValues(sensors) {
+  for (let i = 0; i < currentSensors; i++) {
+    const vals = { ...DEFAULT_SENSOR, ...(sensors[i] || {}) };
+    for (const [key, v] of Object.entries(vals)) {
+      const el = $("s" + i + "_" + key);
+      if (el) el.value = v;
+    }
+  }
+}
+
+function applyPreset(name) {
+  const p = PRESETS[name];
+  if (!p) return;
+  if (p.global.g_sns_drv_path) $("g_sns_drv_path").value = p.global.g_sns_drv_path;
+  $("sensor_num").value = p.sensors.length;
+  renderSensorPanels();
+  setSensorValues(p.sensors);
+}
+
+function readSensor(i) {
+  const o = {};
+  for (const [, key] of SENSOR_FIELDS) {
+    const el = $("s" + i + "_" + key);
+    o[key] = el ? el.value : "";
+  }
+  return o;
+}
+
+function buildIni() {
+  const n = currentSensors;
+  const L = [];
+  const push = s => L.push(s);
+
+  push(";==============================================================================");
+  push("; flex_vision generated configuration");
+  push("; Generated by data/tools/ini_gen/config_generator.html");
+  push(";==============================================================================");
+  push("");
+  push("[path]");
+  push("tuning_bin_path = " + $("g_tuning_bin_path").value);
+  push("sns_drv_path = " + $("g_sns_drv_path").value);
+  push("");
+  push("[ppl_des]");
+  push("ppl_type = " + $("g_ppl_type").value);
+  push("");
+  push("[sensor_top]");
+  push("sensor_num = " + n);
+  push("");
+
+  for (let i = 0; i < n; i++) {
+    const s = readSensor(i);
+    push(";==============================================================================");
+    push("; Sensor" + i);
+    push(";==============================================================================");
+    push("[sensor" + i + "]");
+    push("");
+    push("; --- Sensor identity ---");
+    push("sdrSensorTuningBinName  = " + s.sdrSensorTuningBinName);
+    push("hdrSensorTuningBinName  = " + s.hdrSensorTuningBinName);
+    push("nSensorObjName       = " + s.nSensorObjName);
+    push("nSensorLibName       = " + s.nSensorLibName);
+    push("sdrSettingIndex      = " + s.sdrSettingIndex);
+    push("hdrSettingIndex      = " + s.hdrSettingIndex);
+    push("eMasterSlaveSel      = " + s.eMasterSlaveSel);
+    push("");
+    push("; --- I2C bus wiring ---");
+    push("nBusType = " + s.nBusType);
+    push("nDevNode = " + s.nDevNode);
+    push("nResetGpio = " + s.nResetGpio);
+    push("nI2cAddr = " + s.nI2cAddr);
+    push("nImgVc = " + s.nImgVc);
+    push("");
+    push("; --- MCLK clock ---");
+    push("nSnsClkIdx  = " + s.nSnsClkIdx);
+    push("eSnsClkRate = " + s.eSnsClkRate);
+    push("");
+    push("; --- VIN device mapping ---");
+    push("nRxDev  = " + s.nRxDev);
+    push("nDevId  = " + s.nDevId);
+    push("nPipeId = " + s.nPipeId);
+    push("");
+    push("; --- MIPI physical layer ---");
+    push("eInputMode     = " + s.eInputMode);
+    push("ePhyMode       = " + s.ePhyMode);
+    push("eLaneNum       = " + s.eLaneNum);
+    push("sdrDataRate    = " + s.sdrDataRate);
+    push("hdrDataRate    = " + s.hdrDataRate);
+    push("nDataLaneMap0  = " + s.nDataLaneMap0);
+    push("nDataLaneMap1  = " + s.nDataLaneMap1);
+    push("nDataLaneMap2  = " + s.nDataLaneMap2);
+    push("nDataLaneMap3  = " + s.nDataLaneMap3);
+    push("nClkLane0      = " + s.nClkLane0);
+    push("nClkLane1      = " + s.nClkLane1);
+    push("");
+    push("; --- Sensor key software configuration ---");
+    push("nWidth         = " + s.nWidth);
+    push("nHeight        = " + s.nHeight);
+    push("eSnsMode       = " + s.eSnsMode);
+    push("eRawType       = " + s.eRawType);
+    push("bAiIspEnable   = " + s.bAiIspEnable);
+    push("bLdcEnable     = " + s.bLdcEnable);
+    push("");
+  }
+
+  push(";==============================================================================");
+  push("; Multi-grid display (拼接)");
+  push(";==============================================================================");
+  push("[multiGrideDisplay]");
+  push("enable = " + $("m_grid").value);
+  push("");
+  push("[Skel]");
+  push("enable = " + $("m_skel").value);
+  push("");
+  push("[Ives]");
+  push("enable = " + $("m_ives").value);
+  push("");
+  push("[Encode]");
+  push("nEncoderType = " + $("g_nEncoderType").value);
+  push("enRcMode     = " + $("g_enRcMode").value);
+  push("u32Bitrate   = " + $("g_u32Bitrate").value);
+  push("stream_out_mode = " + $("g_stream_out_mode").value);
+  push("");
+  push("[IMU]");
+  push("enable       = " + $("m_imu").value);
+  push("chip_type    = " + $("g_imu_type").value);
+  push("dev_path     = " + $("g_imu_dev").value);
+  push("acc_odr      = -1");
+  push("gyr_odr      = -1");
+  push("ts_tick_hz   = 24000000");
+  push("");
+  push("[StereoDepth]");
+  push("enable = " + $("m_stereo").value);
+  if ($("m_stereo").value === "1") {
+    push("stereo_left  = 0");
+    push("stereo_right = 1");
+    push("calib_width  = 1280");
+    push("calib_height = 720");
+    push("out_width    = 640");
+    push("out_height   = 384");
+    push("fps          = 10");
+  }
+  push("");
+  return L.join("\n");
+}
+
+function generate() {
+  $("out").value = buildIni();
+}
+
+function download() {
+  const blob = new Blob([buildIni()], {type:"text/plain;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = $("fname").value || "cfg_generated.ini";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function copy() {
+  const ta = $("out");
+  ta.select();
+  document.execCommand("copy");
+  alert("已复制到剪贴板");
+}
+
+function copySensor0() {
+  if (currentSensors < 2) return;
+  const src = readSensor(0);
+  for (let i = 1; i < currentSensors; i++) {
+    for (const [key, v] of Object.entries(src)) {
+      const el = $("s" + i + "_" + key);
+      if (el) el.value = v;
+    }
+  }
+}
+
+$("apply").addEventListener("click", renderSensorPanels);
+$("preset").addEventListener("change", e => applyPreset(e.target.value));
+$("gen").addEventListener("click", generate);
+$("dl").addEventListener("click", download);
+$("cp").addEventListener("click", copy);
+$("copy0").addEventListener("click", copySensor0);
+
+renderSensorPanels();
+generate();
+</script>
+</body>
+</html>

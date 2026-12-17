@@ -1,0 +1,35 @@
+# Build artifacts
+*.o
+*.a
+*.so
+*.d
+*.elf
+*.bin
+*.axp
+build/
+out/
+msp/out/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Local config / secrets / temp
+.env
+.env.*
+auth.json
+*.key
+*.pem
+*.p12
+data/skills/tmp/

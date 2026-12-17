@@ -1,0 +1,148 @@
+# user_flow1 scene requirement card: 5x OG05B10, VIN DEV crop 1952x1944 + software send-frame encode (no grid)
+# Corresponding contract: src/media_user_flow1/ppl_design.md
+#
+# Final topology (board-verified):
+#   camN -> devN -> pipeN -> chn1(SUB1)  [DEV crop 1952x1944]
+#        -> user-space frame fetch (SendFrame) -> VENC N [UNLINK, encode 1952x1944 directly]
+#   Final RTSP output: 1952x1944 @30fps, 5 streams
+#
+# ============================================================================
+# Key implementation constraints (pitfall log; generated code must follow these; see notes for details)
+# ============================================================================
+scene: user_flow1
+platform: AX650_emmc
+ppl_type: video
+baseline: media_front_ppl
+
+sensors:
+  skill: sensor-adapt
+  board: AX650_emmc
+  cameras:
+    - {model: og05b10, count: 5}
+  overrides:
+    sync: pwm35
+    sync_fps: 30
+  resolved:
+    base_ini: data/skills/modify-ini/input/cfg_template.ini
+    drivers: [msp/out/lib/libsns_og05b10.so]
+    tuning: ["null.bin (driver has no custom tuning bin, bAiIspEnable=0)"]
+    cameras:
+      - {cam: 0, dev: 0, pipe: 0, rx: 0, i2c: 1, w: 2592, h: 1944, fps: 30, raw: 10, lanes: 2}
+      - {cam: 1, dev: 1, pipe: 1, rx: 1, i2c: 1, w: 2592, h: 1944, fps: 30, raw: 10, lanes: 2}
+      - {cam: 2, dev: 2, pipe: 2, rx: 2, i2c: 2, w: 2592, h: 1944, fps: 30, raw: 10, lanes: 2}
+      - {cam: 3, dev: 3, pipe: 3, rx: 3, i2c: 2, w: 2592, h: 1944, fps: 30, raw: 10, lanes: 2}
+      - {cam: 4, dev: 4, pipe: 4, rx: 4, i2c: 3, w: 2592, h: 1944, fps: 30, raw: 10, lanes: 2}
+
+vin:
+  pipes:
+    - {id: vin0, cam: 0, dev: 0, pipe: 0}
+    - {id: vin1, cam: 1, dev: 1, pipe: 1}
+    - {id: vin2, cam: 2, dev: 2, pipe: 2}
+    - {id: vin3, cam: 3, dev: 3, pipe: 3}
+    - {id: vin4, cam: 4, dev: 4, pipe: 4}
+  channels:
+    # The frame source is chn1(SUB1); the DEV crop width must be 16-aligned, so the crop is 1952x1944
+    - {id: vin0.0, pipe: vin0, chn: 1, fps: 30, crop: {w: 1952, h: 1944, anchor: center}, func: "frame source SUB1"}
+    - {id: vin1.0, pipe: vin1, chn: 1, fps: 30, crop: {w: 1952, h: 1944, anchor: center}, func: "frame source SUB1"}
+    - {id: vin2.0, pipe: vin2, chn: 1, fps: 30, crop: {w: 1952, h: 1944, anchor: center}, func: "frame source SUB1"}
+    - {id: vin3.0, pipe: vin3, chn: 1, fps: 30, crop: {w: 1952, h: 1944, anchor: center}, func: "frame source SUB1"}
+    - {id: vin4.0, pipe: vin4, chn: 1, fps: 30, crop: {w: 1952, h: 1944, anchor: center}, func: "frame source SUB1"}
+
+# Does not go through IVPS: delete the whole section
+
+venc:
+  channels:
+    # Encode directly at the DEV crop size 1952x1944 (no crop)
+    - {id: venc0, chn: 0, func: "camera0", codec: H265, size: 1952x1944, fps: 30, rc: CBR, bitrate: 8192}
+    - {id: venc1, chn: 1, func: "camera1", codec: H265, size: 1952x1944, fps: 30, rc: CBR, bitrate: 8192}
+    - {id: venc2, chn: 2, func: "camera2", codec: H265, size: 1952x1944, fps: 30, rc: CBR, bitrate: 8192}
+    - {id: venc3, chn: 3, func: "camera3", codec: H265, size: 1952x1944, fps: 30, rc: CBR, bitrate: 8192}
+    - {id: venc4, chn: 4, func: "camera4", codec: H265, size: 1952x1944, fps: 30, rc: CBR, bitrate: 8192}
+ai: {}
+rgn: []
+
+output:
+  rtsp:
+    enable: true
+    port: 8554
+    streams:
+      - {id: rtsp0, venc: venc0, path: axstream0, audio: true}
+      - {id: rtsp1, venc: venc1, path: axstream1, audio: false}
+      - {id: rtsp2, venc: venc2, path: axstream2, audio: false}
+      - {id: rtsp3, venc: venc3, path: axstream3, audio: false}
+      - {id: rtsp4, venc: venc4, path: axstream4, audio: false}
+  uvc: {enable: false}
+  file: []
+
+audio: {ai: true, ao: false}
+imu:   {enable: false, chip: bmi088}
+nt:    {enable: true, port: 9090}
+
+links:
+  # VIN cannot be directly connected to VENC (measured: corrupted picture); use user-space frame fetch + SendFrame instead
+  - {from: vin0.0, to: sw:venc_send, mode: frame, func: "fetch frame and send to encoder"}
+  - {from: vin1.0, to: sw:venc_send, mode: frame, func: "same as above"}
+  - {from: vin2.0, to: sw:venc_send, mode: frame, func: "same as above"}
+  - {from: vin3.0, to: sw:venc_send, mode: frame, func: "same as above"}
+  - {from: vin4.0, to: sw:venc_send, mode: frame, func: "same as above"}
+  - {from: sw:venc_send, to: venc0, mode: sendframe, func: "VENC0"}
+  - {from: sw:venc_send, to: venc1, mode: sendframe, func: "VENC1"}
+  - {from: sw:venc_send, to: venc2, mode: sendframe, func: "VENC2"}
+  - {from: sw:venc_send, to: venc3, mode: sendframe, func: "VENC3"}
+  - {from: sw:venc_send, to: venc4, mode: sendframe, func: "VENC4"}
+
+accept:
+  - "axstream0..4 streamable, resolution 1952x1944, hevc 30fps, no picture distortion"
+  - "/proc/ax_proc/vin/statistics five chn1 paths each about 30fps, OutSeqNum keeps increasing"
+  - "/proc/ax_proc/venc chn0..4 each about 30fps, DropCnt=0, EncW/EncH=1952/1944"
+  - "cmd status shows 5 entries camN-devN-pipeN-chn1 -> VENCN (sendframe)"
+  - "PWM sync effective: multi-cam sync: mode=PWM fps=30, all 5 sensor(s) use AX_SNS_SYNC_SLAVE"
+
+# ============================================================================
+# notes: implementation highlights (all are measured conclusions; following them runs directly)
+# ============================================================================
+notes: |
+  [0. Reference implementation] The scene directory for this card is src/media_user_flow1/.
+  If that directory already exists, regenerate with a new scene name; all other constraints stay the same.
+
+  [1. VIN side: DEV crop + use only chn1]
+  - Cropping must be done at the VIN DEV level (tDevImgRgn): u32StartX/u32StartY/u32Width/u32Height of
+    SDK_HAL_VIN_DEV_ATTR_S (mapped in sdk_hal_sensor.c).
+  - The crop width must be 16-aligned (AX650 ISP constraint): a width of 1944 causes corrupted VIN output
+    (an x=320 aligned start does not help either; the problem is the width itself). Therefore the DEV is cropped directly to 1952x1944
+    (x=320,y=0), and VENC also encodes at 1952x1944 without a second crop.
+  - Enable only chn1 (SUB1): chn0(MAIN) produces abnormal content (corrupted picture) under this configuration.
+    Set the VIN channel count to 2, with bEnable=true only for chn1; keep chn0 at 0.
+  - chn depth 2 (user-space frame-fetch queue); YUV420SP, no compression; stride equals the width (1952, naturally 16-aligned).
+
+  [2. VENC side: UNLINK + software send frame, encode 1952x1944 directly]
+  - Do not use AX_SYS_Link for VIN->VENC (measured: corrupted picture).
+  - VENC channel UNLINK (SDK_HAL_VENC_CHN_CFG_S.enLinkMode = AX_LINK_MODE(1)); the link table is empty.
+  - One send-frame thread per camera:
+        sdk_hal_sensor_get_yuv_frame(hSensor, pipe, chn1, &img, 200)
+        sdk_hal_venc_sendFrame(hVenc, cam, &img.tFrameInfo, 100)
+        immediately sdk_hal_sensor_release_yuv_frame(...)
+    AX_VENC_SendFrame consumes synchronously (sample/venc releases the block immediately after sending); not releasing exhausts the public pool,
+    and the symptom is that only a few frames are encoded and then encoding stops.
+  - VENC channel size = source size 1952x1944; do not set crop.
+  - Note: if a 1944 width must be output in the future, the only option is to add a channel crop to VENC, and it must be
+    applied at CreateChn time (GetChnAttr -> stop_destroy -> CreateChn(with crop) -> StartRecvFrame);
+    at runtime AX_VENC_SetChnAttr returns 0x80070215(NOT_PERM), and ResetChn does not work either.
+
+  [3. Sync and wiring]
+  - sync_mode=2(PWM35), sync_fps=30; all [sensorN] eMasterSlaveSel=3,
+    sdrSettingIndex=2(SyncSlave), 2-lane/960Mbps/RAW10/null.bin/bAiIspEnable=0.
+  - MCLK must follow nSnsClkIdx = N/2: 0,0,1,1,2 (cam4 uses MCLK2; using 0/1 causes I2C NAK).
+  - After power-on and before startup, the following must be executed:
+        ax_lookat 0x425023c -s 0x10003
+        ax_lookat 0x4250248 -s 0x10003
+        ax_lookat 0x425083c -s 0x20003
+        insmod /soc/ko/ax_vsync_ctrl.ko
+  - When sync_mode != 0, VIN automatically uses OFFLINE + MODE0 + USER; this is normal.
+
+  [4. Resources and acceptance]
+  - Public VB pool at 1952x1944, 8 blocks/camera; private RAW pool 8 blocks/sensor.
+  - Acceptance:
+      /proc/ax_proc/vin/statistics  five chn1 paths about 30fps
+      /proc/ax_proc/venc            chn0..4 about 30fps, DropCnt=0, CropEn=Y, EncW/H=1944
+      ffprobe rtsp://<ip>:8554/axstream0..4 -> hevc 1952x1944 30fps, picture normal

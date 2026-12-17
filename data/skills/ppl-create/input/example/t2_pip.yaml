@@ -1,0 +1,59 @@
+# T2: 双摄画中画（主画面 + 小窗 AlphaBlend 到画布，再送 UNLINK VENC）
+scene: ex_t2_pip
+platform: AX650_emmc
+ppl_type: video
+baseline: media_front_ppl
+
+sensors:
+  skill: sensor-adapt
+  board: AX650_emmc
+  cameras:
+    - {model: os08a20, count: 2}
+  resolved:
+    base_ini: data/ini/ax650/cfg_os08a20_os08a20_dual_4lan.ini
+    cameras:
+      - {cam: 0, dev: 0, pipe: 0, rx: 0, i2c: 1, w: 3840, h: 2160, fps: 30, raw: 10, lanes: 4}
+      - {cam: 1, dev: 1, pipe: 1, rx: 1, i2c: 1, w: 3840, h: 2160, fps: 30, raw: 10, lanes: 4}
+
+vin:
+  pipes:
+    - {id: vin0, cam: 0, dev: 0, pipe: 0}
+    - {id: vin1, cam: 1, dev: 1, pipe: 1}
+  channels:
+    - {id: vin0.0, pipe: vin0, chn: 0, fps: 30}
+    - {id: vin1.0, pipe: vin1, chn: 0, fps: 30}
+
+ivps:
+  groups:
+    - {id: ivps0, grp: 0, src_size: 3840x2160}
+    - {id: ivps1, grp: 1, src_size: 3840x2160}
+  channels:
+    - {id: ivps0.0, group: ivps0, chn: 0, filter: [SCL], size: 1920x1080, fps: 30, func: "main"}
+    - {id: ivps1.0, group: ivps1, chn: 0, filter: [SCL], size: 640x360, fps: 30, func: "overlay"}
+
+venc:
+  channels:
+    - {id: venc0, chn: 0, codec: H265, size: 1920x1080, fps: 30, rc: CBR, bitrate: 8192}
+
+sw:
+  pip:
+    kind: pip
+    canvas: 1920x1080
+    overlay_rect: {x: 32, y: 32, w: 640, h: 360, alpha: 200}
+
+output:
+  rtsp:
+    enable: true
+    port: 8554
+    streams:
+      - {id: rtsp0, venc: venc0, path: axstream0}
+
+links:
+  - {from: vin0.0, to: ivps0, mode: link}
+  - {from: vin1.0, to: ivps1, mode: link}
+  - {from: ivps0.0, to: sw:pip, mode: frame}
+  - {from: ivps1.0, to: sw:pip, mode: frame}
+  - {from: sw:pip, to: venc0, mode: sendframe}
+
+accept:
+  - "axstream0 1920x1080 30fps，左上角小窗可见"

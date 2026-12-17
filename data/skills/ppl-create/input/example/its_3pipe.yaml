@@ -1,0 +1,146 @@
+# ITS 单摄三 pipe 场景（P0 视频 / P1 抓拍 / P2 爆闪帧）
+# 生成：python3 scripts/compile_plan.py input/example/its_3pipe.yaml
+#
+# 编号全部由脚本推导，本卡只写业务意图、几何与连接。
+
+scene: its_3pipe
+platform: AX650_emmc
+ppl_type: video
+baseline: media_front_ppl
+
+# ---------------------------------------------------------------- 传感器
+sensors:
+  skill: sensor-adapt
+  board: AX650_emmc
+  cameras:
+    - {model: og02c10, count: 1}
+  overrides:
+    sync: none
+    sync_fps: 30          # 需求明确 30fps：OG02C10 30fps 与 60fps 的 setting index / data rate 不同
+  # sensor-adapt 输出（out/og02c10/），只读事实，不手工覆盖
+  resolved:
+    base_ini: "data/skills/sensor-adapt/out/og02c10/cfg_og02c10_single_2lan.ini"
+    drivers: ["libsns_og02c10.so"]
+    tuning: ["OG02C10_sdr_t3dnr.bin"]
+    cameras:
+      - {cam: 0, dev: 0, pipe: 0, rx: 0, i2c: -1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+# ---------------------------------------------------------------- VIN（1 dev / 3 pipe）
+# pipe 的 mode / 帧率不在 schema 里，写在 func 与 notes；代码侧由 sdk_hal_add_vin.c 设置。
+vin:
+  pipes:
+    - {id: vin_p0, cam: 0, dev: 0, pipe: 0, func: "video pipe 30fps (VIDEO mode): 3 chn"}
+  channels:
+    - {id: vin0.0, pipe: vin_p0, chn: 0, size: 1600x1200, fps: 30,
+       fbc: true, compress: lossy4, func: "MAIN -> NPU + IVES"}
+    - {id: vin0.1, pipe: vin_p0, chn: 1, size: 1600x1200, fps: 30,
+       fbc: true, compress: lossy4, func: "SUB1 -> main stream + P1/P2 taps"}
+    - {id: vin0.2, pipe: vin_p0, chn: 2, size: 800x600, fps: 30,
+       fbc: true, compress: lossy4, func: "SUB2 (downscaler half size) -> sub stream"}
+
+# ---------------------------------------------------------------- IVPS
+ivps:
+  groups:
+    - {id: ivps_g0, grp: 0, src_size: 1600x1200, src_fps: 30, func: "NPU + IVES"}
+    - {id: ivps_g1, grp: 1, src_size: 1600x1200, src_fps: 30, func: "main stream + P1/P2 taps"}
+    - {id: ivps_g2, grp: 2, src_size: 800x600,   src_fps: 30, func: "sub stream"}
+  channels:
+    - {id: ivps0.0, group: ivps_g0, chn: 0, filter: [SCL],      size: 640x360,   fps: 10, func: "SKEL input"}
+    - {id: ivps0.1, group: ivps_g0, chn: 1, filter: [SCL],      size: 640x360,   fps: 5,  func: "IVES MD input"}
+    - {id: ivps1.0, group: ivps_g1, chn: 0, filter: [SCL, VGP], size: 1600x1200, fps: 30, func: "main stream + OSD"}
+    - {id: ivps1.1, group: ivps_g1, chn: 1, filter: [SCL, VGP], size: 1600x1200, fps: 1,  func: "P1 snapshot JPEG tap"}
+    - {id: ivps1.2, group: ivps_g1, chn: 2, filter: [SCL, VGP], size: 1600x1200, fps: 6,  func: "P2 flash JPEG tap"}
+    - {id: ivps2.0, group: ivps_g2, chn: 0, filter: [SCL, VGP], size: 800x600,   fps: 30, func: "sub stream + OSD"}
+
+# ---------------------------------------------------------------- VENC（只有主/子码流；JPEG 不占 VENC 通道）
+venc:
+  channels:
+    - {id: venc0, chn: 0, codec: H265, size: 1600x1200, fps: 30, rc: VBR, bitrate: 4096, gop: 60, func: "main stream"}
+    - {id: venc1, chn: 1, codec: H265, size: 800x600,   fps: 30, rc: VBR, bitrate: 2048, gop: 60, func: "sub stream"}
+
+# ---------------------------------------------------------------- AI
+ai:
+  skel:
+    - {id: skel0, chn: 0, model: "/opt/etc/skelModels/1024x576/full", size: 640x360, fps: 10,
+       func: "detection -> trigger snapshot / flash"}
+  ives:
+    - {id: ives0, chn: 0, size: 640x352, fps: 5, func: "motion detection"}
+  npu: {vNPU: disable}
+
+# ---------------------------------------------------------------- 叠加（所有编码/JPEG 输出都带时间戳 + logo）
+rgn:
+  - {id: osd_main,  handle: 0, type: time, target: ivps1.0, func: "timestamp"}
+  - {id: logo_main, handle: 1, type: logo, target: ivps1.0, func: "logo"}
+  - {id: osd_sub,   handle: 2, type: time, target: ivps2.0, func: "timestamp"}
+  - {id: logo_sub,  handle: 3, type: logo, target: ivps2.0, func: "logo"}
+  - {id: osd_snap,  handle: 4, type: time, target: ivps1.1, func: "timestamp"}
+  - {id: logo_snap, handle: 5, type: logo, target: ivps1.1, func: "logo"}
+  - {id: osd_flash, handle: 6, type: time, target: ivps1.2, func: "timestamp"}
+  - {id: logo_flash, handle: 7, type: logo, target: ivps1.2, func: "logo"}
+
+# ---------------------------------------------------------------- 输出
+output:
+  rtsp:
+    enable: true
+    port: 8554
+    streams:
+      - {id: rtsp0, venc: venc0, path: axstream0, audio: false}
+      - {id: rtsp1, venc: venc1, path: axstream1, audio: false}
+  uvc: {enable: false}
+  file: []                # JPEG 由 features 的 jpeg_manual 落盘，不占 VENC 通道
+
+# ---------------------------------------------------------------- 能力
+features:
+  - id: npu_trigger
+    recipe: skel_infer
+    params:
+      source: ivps0.0
+      model: "/opt/etc/skelModels/1024x576/full"
+      fps: 10
+      trigger: {capture: ivps1.1, flash: ivps1.2, threshold: 0.5, debounce_ms: 2000}
+  - id: snap_p1
+    recipe: jpeg_manual
+    params: {source: ivps1.1, trigger: npu_trigger, fps: 1, quality: 90,
+             dir: ".", prefix: "its_p1_snap"}
+  - id: flash_p2
+    recipe: flash_snap
+    params: {source: ivps1.2, trigger: npu_trigger, fps: 6, sendraw: 2,
+             drop_first_yuv: true, shutter: flash_snap, strobe: {index: 0},
+             dir: ".", prefix: "its_p2_flash"}
+
+# ---------------------------------------------------------------- 连接（唯一事实源）
+links:
+  - {from: vin0.0, to: ivps_g0, mode: link}
+  - {from: vin0.1, to: ivps_g1, mode: link}
+  - {from: vin0.2, to: ivps_g2, mode: link}
+  - {from: ivps0.0, to: skel0, mode: frame}
+  - {from: ivps0.1, to: ives0, mode: frame}
+  - {from: ivps1.0, to: venc0, mode: link}
+  - {from: ivps2.0, to: venc1, mode: link}
+  # ivps1.1 / ivps1.2 由用户态 JPEG 取帧线程消费（AX_VENC_JpegEncodeOneFrame），不是 link
+
+# ---------------------------------------------------------------- 约束
+constraints:
+  fps: 30
+  board_verify: true
+  must_not_change: ["src/sdk_hal", "src/common", "data/ini/*/*.ini", "Makefile", "Makefile.dynamic"]
+
+# ---------------------------------------------------------------- 验收
+accept:
+  - "axstream0 1600x1200@30 H.265 可拉流，画面带时间戳与 logo"
+  - "axstream1 800x600@30 H.265 可拉流，画面带时间戳与 logo"
+  - "/proc/ax_proc/vin/statistics 中 pipe0/1/2 的计数均递增，InFrmDrop=0、LostCnt=0"
+  - "SKEL 回调计数持续增长；IVES MD 处理计数增长"
+  - "NPU 触发后生成一张 P1 抓拍 JPEG（取 pipe1 的 1fps 源），画面带 OSD"
+  - "NPU 触发后生成一张 P2 爆闪 JPEG（丢弃触发后首帧 YUV，编码第二帧）"
+
+# ---------------------------------------------------------------- 备注
+notes:
+  - "板子为 2-lane 接线（8 摄转接板每路 2-lane），sensor-adapt 已按 2-lane 生成配置"
+  - "1 个 dev / 1 个 pipe / 3 个 chn：chn0 MAIN 1600x1200 / chn1 SUB1 1600x1200 / chn2 SUB2 800x600"
+  - "P1 1fps、P2 6fps 由 IVPS g1 的 chn1/chn2 FRC 产生（硬件不支持 1 dev 多全帧 pipe，见 platform-constraints PC-01）"
+  - "P2 爆闪为流程级：触发后丢弃首帧 YUV 再编码（PC-02 偏差，硬件无灯/驱动无 FLASH_SNAP）"
+  - "DSP 缩放已取消：IVES 输入由 IVPS 直接缩放到 640x360"
+  - "JENC ch2/ch3 已取消：JPEG 用 AX_VENC_JpegEncodeOneFrame，不占 VENC 通道，也不建 IVPS->JENC link"
+  - "硬件无爆闪灯，OG02C10 驱动也无 flash/strobe 实现：P2 只打通流程，不做真实闪光"
+  - "VIN 多 pipe 超出 sdk_hal 的 SDK_HAL_SENSOR_MAX_PIPE=2：由场景内 sdk_hal_add_vin.c 直接构造 AX_CAMERA_T 并调用 COMMON_CAM_Open，不改 sdk_hal"
+  - "板子 IP 只在会话内使用，不写入本文件"

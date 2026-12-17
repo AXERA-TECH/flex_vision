@@ -1,0 +1,127 @@
+# 8 路 OG02C10 @60fps：每路 2 个 VIN chn
+#   chn0 -> VIN->VENC 直连（源分辨率编码）
+#   chn1 -> 用户态直接取帧 -> SKEL 推理（SKEL 库内部缩放到模型尺寸，不画框）
+scene: 8cam_dualchn_skel
+platform: AX650_emmc
+ppl_type: video
+baseline: media_front_ppl
+
+sensors:
+  skill: sensor-adapt
+  board: AX650_emmc
+  cameras:
+    - {model: og02c10, count: 8}
+  overrides:
+    sync: pwm35
+    sync_fps: 60
+  resolved:
+    base_ini: data/ini/ax650/case_powtest_8cam_60fps_nostitch.ini
+    drivers: [libsns_og02c10.so]
+    tuning: [/opt/etc/OG02C10_sdr_t3dnr.bin]
+    cameras:
+      - {cam: 0, dev: 0, pipe: 0, rx: 0, i2c: 1, w: 1600, h: 1200, fps: 60, raw: 10, lanes: 2}
+      - {cam: 1, dev: 1, pipe: 1, rx: 1, i2c: 1, w: 1600, h: 1200, fps: 60, raw: 10, lanes: 2}
+      - {cam: 2, dev: 2, pipe: 2, rx: 2, i2c: 1, w: 1600, h: 1200, fps: 60, raw: 10, lanes: 2}
+      - {cam: 3, dev: 3, pipe: 3, rx: 3, i2c: 1, w: 1600, h: 1200, fps: 60, raw: 10, lanes: 2}
+      - {cam: 4, dev: 4, pipe: 4, rx: 4, i2c: 1, w: 1600, h: 1200, fps: 60, raw: 10, lanes: 2}
+      - {cam: 5, dev: 5, pipe: 5, rx: 5, i2c: 1, w: 1600, h: 1200, fps: 60, raw: 10, lanes: 2}
+      - {cam: 6, dev: 6, pipe: 6, rx: 6, i2c: 1, w: 1600, h: 1200, fps: 60, raw: 10, lanes: 2}
+      - {cam: 7, dev: 7, pipe: 7, rx: 7, i2c: 1, w: 1600, h: 1200, fps: 60, raw: 10, lanes: 2}
+
+vin:
+  pipes:
+    - {id: vin0, cam: 0, dev: 0, pipe: 0}
+    - {id: vin1, cam: 1, dev: 1, pipe: 1}
+    - {id: vin2, cam: 2, dev: 2, pipe: 2}
+    - {id: vin3, cam: 3, dev: 3, pipe: 3}
+    - {id: vin4, cam: 4, dev: 4, pipe: 4}
+    - {id: vin5, cam: 5, dev: 5, pipe: 5}
+    - {id: vin6, cam: 6, dev: 6, pipe: 6}
+    - {id: vin7, cam: 7, dev: 7, pipe: 7}
+  channels:
+    - {id: vin0.0, pipe: vin0, chn: 0, fps: 60, fbc: true, depth: 0, func: "main path -> VENC direct"}
+    - {id: vin0.1, pipe: vin0, chn: 1, fps: 60, fbc: false, depth: 2, func: "sub path -> SKEL frame fetch"}
+    - {id: vin1.0, pipe: vin1, chn: 0, fps: 60, fbc: true, depth: 0, func: "main path -> VENC direct"}
+    - {id: vin1.1, pipe: vin1, chn: 1, fps: 60, fbc: false, depth: 2, func: "sub path -> SKEL frame fetch"}
+    - {id: vin2.0, pipe: vin2, chn: 0, fps: 60, fbc: true, depth: 0, func: "main path -> VENC direct"}
+    - {id: vin2.1, pipe: vin2, chn: 1, fps: 60, fbc: false, depth: 2, func: "sub path -> SKEL frame fetch"}
+    - {id: vin3.0, pipe: vin3, chn: 0, fps: 60, fbc: true, depth: 0, func: "main path -> VENC direct"}
+    - {id: vin3.1, pipe: vin3, chn: 1, fps: 60, fbc: false, depth: 2, func: "sub path -> SKEL frame fetch"}
+    - {id: vin4.0, pipe: vin4, chn: 0, fps: 60, fbc: true, depth: 0, func: "main path -> VENC direct"}
+    - {id: vin4.1, pipe: vin4, chn: 1, fps: 60, fbc: false, depth: 2, func: "sub path -> SKEL frame fetch"}
+    - {id: vin5.0, pipe: vin5, chn: 0, fps: 60, fbc: true, depth: 0, func: "main path -> VENC direct"}
+    - {id: vin5.1, pipe: vin5, chn: 1, fps: 60, fbc: false, depth: 2, func: "sub path -> SKEL frame fetch"}
+    - {id: vin6.0, pipe: vin6, chn: 0, fps: 60, fbc: true, depth: 0, func: "main path -> VENC direct"}
+    - {id: vin6.1, pipe: vin6, chn: 1, fps: 60, fbc: false, depth: 2, func: "sub path -> SKEL frame fetch"}
+    - {id: vin7.0, pipe: vin7, chn: 0, fps: 60, fbc: true, depth: 0, func: "main path -> VENC direct"}
+    - {id: vin7.1, pipe: vin7, chn: 1, fps: 60, fbc: false, depth: 2, func: "sub path -> SKEL frame fetch"}
+
+venc:
+  channels:
+    - {id: venc0, chn: 0, func: "camera0 main", codec: H265, size: 1600x1200, fps: 60, rc: CBR, bitrate: 8192}
+    - {id: venc1, chn: 1, func: "camera1 main", codec: H265, size: 1600x1200, fps: 60, rc: CBR, bitrate: 8192}
+    - {id: venc2, chn: 2, func: "camera2 main", codec: H265, size: 1600x1200, fps: 60, rc: CBR, bitrate: 8192}
+    - {id: venc3, chn: 3, func: "camera3 main", codec: H265, size: 1600x1200, fps: 60, rc: CBR, bitrate: 8192}
+    - {id: venc4, chn: 4, func: "camera4 main", codec: H265, size: 1600x1200, fps: 60, rc: CBR, bitrate: 8192}
+    - {id: venc5, chn: 5, func: "camera5 main", codec: H265, size: 1600x1200, fps: 60, rc: CBR, bitrate: 8192}
+    - {id: venc6, chn: 6, func: "camera6 main", codec: H265, size: 1600x1200, fps: 60, rc: CBR, bitrate: 8192}
+    - {id: venc7, chn: 7, func: "camera7 main", codec: H265, size: 1600x1200, fps: 60, rc: CBR, bitrate: 8192}
+
+ai:
+  skel:
+    - {id: skel0, chn: 0, model: 1024x576/full, size: 1600x1200, fps: 60, func: "camera0 detection"}
+    - {id: skel1, chn: 1, model: 1024x576/full, size: 1600x1200, fps: 60, func: "camera1 detection"}
+    - {id: skel2, chn: 2, model: 1024x576/full, size: 1600x1200, fps: 60, func: "camera2 detection"}
+    - {id: skel3, chn: 3, model: 1024x576/full, size: 1600x1200, fps: 60, func: "camera3 detection"}
+    - {id: skel4, chn: 4, model: 1024x576/full, size: 1600x1200, fps: 60, func: "camera4 detection"}
+    - {id: skel5, chn: 5, model: 1024x576/full, size: 1600x1200, fps: 60, func: "camera5 detection"}
+    - {id: skel6, chn: 6, model: 1024x576/full, size: 1600x1200, fps: 60, func: "camera6 detection"}
+    - {id: skel7, chn: 7, model: 1024x576/full, size: 1600x1200, fps: 60, func: "camera7 detection"}
+  npu: {vNPU: disable}
+
+rgn: []
+
+output:
+  rtsp:
+    enable: true
+    port: 8554
+    streams:
+      - {id: rtsp0, venc: venc0, path: axstream0, audio: false}
+      - {id: rtsp1, venc: venc1, path: axstream1, audio: false}
+      - {id: rtsp2, venc: venc2, path: axstream2, audio: false}
+      - {id: rtsp3, venc: venc3, path: axstream3, audio: false}
+      - {id: rtsp4, venc: venc4, path: axstream4, audio: false}
+      - {id: rtsp5, venc: venc5, path: axstream5, audio: false}
+      - {id: rtsp6, venc: venc6, path: axstream6, audio: false}
+      - {id: rtsp7, venc: venc7, path: axstream7, audio: false}
+  uvc: {enable: false}
+  file: []
+
+audio: {ai: false, ao: false}
+imu: {enable: false, chip: bmi088}
+nt: {enable: true, port: 9090}
+
+links:
+  - {from: vin0.0, to: venc0, mode: link, func: "VIN chn0 direct to encoder"}
+  - {from: vin1.0, to: venc1, mode: link, func: "VIN chn0 direct to encoder"}
+  - {from: vin2.0, to: venc2, mode: link, func: "VIN chn0 direct to encoder"}
+  - {from: vin3.0, to: venc3, mode: link, func: "VIN chn0 direct to encoder"}
+  - {from: vin4.0, to: venc4, mode: link, func: "VIN chn0 direct to encoder"}
+  - {from: vin5.0, to: venc5, mode: link, func: "VIN chn0 direct to encoder"}
+  - {from: vin6.0, to: venc6, mode: link, func: "VIN chn0 direct to encoder"}
+  - {from: vin7.0, to: venc7, mode: link, func: "VIN chn0 direct to encoder"}
+  - {from: vin0.1, to: skel0, mode: frame, func: "VIN chn1 frame fetch -> AK_SKEL_SendFrame"}
+  - {from: vin1.1, to: skel1, mode: frame}
+  - {from: vin2.1, to: skel2, mode: frame}
+  - {from: vin3.1, to: skel3, mode: frame}
+  - {from: vin4.1, to: skel4, mode: frame}
+  - {from: vin5.1, to: skel5, mode: frame}
+  - {from: vin6.1, to: skel6, mode: frame}
+  - {from: vin7.1, to: skel7, mode: frame}
+
+accept:
+  - "8 路 axstream0..7 可拉流，H265 1600x1200@60，无花屏"
+  - "/proc/ax_proc/vin/statistics 每路 pipe 的 chn0/chn1 均持续增长，InFrmDrop=0"
+  - "/proc/ax_proc/venc chn0..7 约 60fps，DropCnt=0，EncW/EncH=1600/1200"
+  - "SKEL 回调计数持续增长；QUEUE_FULL 只在限速范围内出现"
+  - "/proc/ax_proc/npu/top 显示 8 个 handle 在跑"

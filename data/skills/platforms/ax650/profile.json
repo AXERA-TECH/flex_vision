@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "platform": "ax650",
+  "display_name": "AX650",
+  "aliases": [
+    "ax650",
+    "AX650",
+    "AX650_emmc",
+    "AX650_nand",
+    "AX650_nor",
+    "AX650_master",
+    "AX650_slave",
+    "AX650_card",
+    "AX650_lp",
+    "AX650_ssd",
+    "AX650_pipro_box",
+    "AX650_xpilot_6v"
+  ],
+  "sdk": {
+    "family": "AX650",
+    "build_entry": "build/config.mak",
+    "build_layout": "projects"
+  },
+  "build": {
+    "project_keys": [
+      "AX650_card",
+      "AX650_emmc",
+      "AX650_haps",
+      "AX650_lp",
+      "AX650_master",
+      "AX650_nand",
+      "AX650_nor",
+      "AX650_pipro_box",
+      "AX650_slave",
+      "AX650_ssd",
+      "AX650_xpilot_6v"
+    ],
+    "default_project": "AX650_emmc",
+    "command": "make p=AX650_emmc clean all -j$(nproc)",
+    "install_command": "make p=AX650_emmc install",
+    "toolchain": "aarch64-none-linux-gnu-",
+    "arch": "arm64",
+    "libc": "glibc",
+    "bits": 64,
+    "out_dir": "msp/out",
+    "binary": "msp/out/bin/flex_vision",
+    "etc_dir": "msp/out/etc"
+  },
+  "runtime": {
+    "bin_dir": "/opt/bin",
+    "etc_dir": "/opt/etc",
+    "lib_paths": [
+      "/soc/lib",
+      "/opt/lib"
+    ],
+    "kernel_hz": 250,
+    "default_host": null,
+    "network": {
+      "transport": "telnet-ssh",
+      "notes": "SDK 库在 /soc/lib，第三方库在 /opt/lib；可用 NFS，但程序与日志建议放本地 /opt/data"
+    }
+  },
+  "capabilities": {
+    "skel": true,
+    "ives": true,
+    "stereo": true,
+    "serdes": true,
+    "tcm_sync": true,
+    "vsync_ctrl": true,
+    "imu": true,
+    "venc_h264": true,
+    "venc_h265": true,
+    "venc_jpeg": true,
+    "proc_ax_proc": true,
+    "max_camera": 8,
+    "max_vin_chn": 16,
+    "max_venc_chn": 64
+  },
+  "sensor": {
+    "driver_root": "msp/component/isp_proton/sensor",
+    "driver_layout": "<vendor>_<model>/",
+    "tuning_root": "msp/component/isp_proton/sensor/<vendor>_<model>/params_file/ax650/custom",
+    "aiisp_model_dir": "msp/component/isp_proton/sensor/<vendor>_<model>/aiisp_model",
+    "model_suffix": "AX650",
+    "ini_encode_convention": "shared",
+    "ini_encode_sections": [
+      "[Encode]"
+    ],
+    "known_sensors": [
+      "os08a20",
+      "os04a10",
+      "os08b10",
+      "og02c10",
+      "og05b10",
+      "og09a10",
+      "imx678",
+      "imx664",
+      "imx485",
+      "imx586",
+      "imx708",
+      "sc450ai",
+      "sc850sl",
+      "sc132gs",
+      "sc233hgs",
+      "sc410gs",
+      "sc4210",
+      "sc500ai",
+      "sc530ai",
+      "sc532hai",
+      "sc910gs",
+      "gc05a2"
+    ]
+  },
+  "smoke": {
+    "ini": "cfg_og02c10_8cam_2lan_bmi088_irq.ini",
+    "expected_streams": "grid=1 -> axstream8 (H.265 2880x2160@30); IMU BMI088 IRQ 持续有数据",
+    "expected_logs": [
+      "media_flow_setup done"
+    ],
+    "board_note": "实验室板 x.x.x.x（以用户当次给出的 IP 为准）"
+  },
+  "quirks": [
+    "MJPEG 不接受 FBC 输入（SDK_HAL_VENC_JPEG_FBC_MODE=REJECTED），JPEG 路径需 fbc=0",
+    "IVPS VPP 上限 3840x4096；非 link tap 的 nOutFifoDepth >= 1",
+    "AX_SYS_Link 要求两端模块已存在，link 在模块创建后注册",
+    "AX_ID_JENC link 不支持（0x800b0314），JPEG 抓拍走软件 SendFrame + GetStream",
+    "8 摄 + SKEL/IVES 同时开启会饿死 IMU 线程，目标 ini 应显式 [Skel]/[Ives] enable=0"
+  ],
+  "open_questions": [],
+  "constraints": {
+    "vin_to_venc_link": {
+      "supported": "verified",
+      "compress": "LOSSY",
+      "level": 4,
+      "level_range_8bit": [
+        1,
+        8
+      ],
+      "level_range_10bit": [
+        1,
+        10
+      ],
+      "stride_align": 256,
+      "verified_with": "V3.16.0",
+      "evidence": "8cam/6cam 30fps + 6cam 60fps; NONE/SUB1 花屏; stride128 0fps"
+    },
+    "vb_pool": {
+      "vin_chn_source": "common_pool",
+      "venc_in_fifo_depth": 4,
+      "skel_queue_depth": 2,
+      "safety_per_camera": 1,
+      "verified_with": "V3.16.0",
+      "evidence": "4 blocks -> only 4 VIN pipes; 10 blocks/camera -> all 8 stable"
+    },
+    "nt": {
+      "present": true
+    }
+  }
+}

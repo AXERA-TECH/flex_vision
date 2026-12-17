@@ -1,0 +1,127 @@
+# ansi_membw：安思疆客户内存带宽测试场景
+#
+# 目标：用最少的链路压出 DDR 带宽，同时保留"生产态"的压缩配置。
+#   - 每路 cam 一个 VIN chn（源分辨率、FBC LOSSY4）
+#   - ini 指定的前 M 路（M<=4）参与 IVPS 拼接：源分辨率、不缩放，横向 1xM 画布
+#   - 参与拼接的 cam 不单独编码；拼接画布合成一路后编码
+#   - 其余 cam 直接 link VENC（FBC）
+#   - 音频/IMU/双目/UVC/AI/OSD/抓拍全部裁剪
+#
+# 评估结论（已与用户确认）：
+#   引擎 TDP（AX_IVPS_CropResizeTdp，与官方 multi_cam_uvc / sdk_hal_multigridedisp 一致）
+#   画布非压缩（逐 tile 偏移写，FBC 块布局不支持偏移，必然 NONE）
+#   拼接源 IVPS 输出 FBC（生产态）；TDP 读 FBC 源为待验证点，失败则回退源 NONE
+
+scene: ansi_membw
+platform: AX650_emmc
+ppl_type: video
+baseline: media_front_ppl
+
+sensors:
+  skill: sensor-adapt
+  board: AX650_emmc
+  cameras:
+    - {model: og02c10, count: 6}
+  overrides:
+    sync: pwm35
+    sync_fps: 30
+  resolved:
+    base_ini: "data/ini/ax650/cfg_og02c10_8cam_2lan.ini"
+    drivers: ["libsns_og02c10.so"]
+    tuning: ["OG02C10_sdr_t3dnr.bin"]
+    cameras:
+      - {cam: 0, dev: 0, pipe: 0, rx: 0, i2c: -1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+      - {cam: 1, dev: 1, pipe: 1, rx: 1, i2c: -1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+      - {cam: 2, dev: 2, pipe: 2, rx: 2, i2c: -1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+      - {cam: 3, dev: 3, pipe: 3, rx: 3, i2c: -1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+      - {cam: 4, dev: 4, pipe: 4, rx: 4, i2c: -1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+      - {cam: 5, dev: 5, pipe: 5, rx: 5, i2c: -1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+
+vin:
+  pipes:
+    - {id: vin_p0, cam: 0, dev: 0, pipe: 0, func: "mosaic source 0"}
+    - {id: vin_p1, cam: 1, dev: 1, pipe: 1, func: "mosaic source 1"}
+    - {id: vin_p2, cam: 2, dev: 2, pipe: 2, func: "mosaic source 2"}
+    - {id: vin_p3, cam: 3, dev: 3, pipe: 3, func: "mosaic source 3"}
+    - {id: vin_p4, cam: 4, dev: 4, pipe: 4, func: "direct encode (4)"}
+    - {id: vin_p5, cam: 5, dev: 5, pipe: 5, func: "direct encode (5)"}
+  channels:
+    - {id: vin0.0, pipe: vin_p0, chn: 0, size: 1600x1200, fps: 30, fbc: true, compress: lossy4, func: "-> IVPS g0 (mosaic)"}
+    - {id: vin1.0, pipe: vin_p1, chn: 0, size: 1600x1200, fps: 30, fbc: true, compress: lossy4, func: "-> IVPS g1 (mosaic)"}
+    - {id: vin2.0, pipe: vin_p2, chn: 0, size: 1600x1200, fps: 30, fbc: true, compress: lossy4, func: "-> IVPS g2 (mosaic)"}
+    - {id: vin3.0, pipe: vin_p3, chn: 0, size: 1600x1200, fps: 30, fbc: true, compress: lossy4, func: "-> IVPS g3 (mosaic)"}
+    - {id: vin4.0, pipe: vin_p4, chn: 0, size: 1600x1200, fps: 30, fbc: true, compress: lossy4, func: "-> VENC chn1 (direct link)"}
+    - {id: vin5.0, pipe: vin_p5, chn: 0, size: 1600x1200, fps: 30, fbc: true, compress: lossy4, func: "-> VENC chn2 (direct link)"}
+
+ivps:
+  groups:
+    - {id: ivps_g0, grp: 0, src_size: 1600x1200, src_fps: 30, func: "mosaic source, 1:1 no scaling"}
+    - {id: ivps_g1, grp: 1, src_size: 1600x1200, src_fps: 30, func: "mosaic source, 1:1 no scaling"}
+    - {id: ivps_g2, grp: 2, src_size: 1600x1200, src_fps: 30, func: "mosaic source, 1:1 no scaling"}
+    - {id: ivps_g3, grp: 3, src_size: 1600x1200, src_fps: 30, func: "mosaic source, 1:1 no scaling"}
+  channels:
+    - {id: ivps0.0, group: ivps_g0, chn: 0, filter: [SCL], size: 1600x1200, fps: 30, fbc: true, func: "mosaic tile 0 (1:1, non-link)"}
+    - {id: ivps1.0, group: ivps_g1, chn: 0, filter: [SCL], size: 1600x1200, fps: 30, fbc: true, func: "mosaic tile 1 (1:1, non-link)"}
+    - {id: ivps2.0, group: ivps_g2, chn: 0, filter: [SCL], size: 1600x1200, fps: 30, fbc: true, func: "mosaic tile 2 (1:1, non-link)"}
+    - {id: ivps3.0, group: ivps_g3, chn: 0, filter: [SCL], size: 1600x1200, fps: 30, fbc: true, func: "mosaic tile 3 (1:1, non-link)"}
+
+venc:
+  channels:
+    - {id: venc0, chn: 0, codec: H265, size: 6400x1200, fps: 30, rc: CBR, bitrate: 8192, gop: 60, func: "mosaic canvas (UNLINK, SendFrame)"}
+    - {id: venc1, chn: 1, codec: H265, size: 1600x1200, fps: 30, rc: CBR, bitrate: 8192, gop: 60, func: "cam4 direct (link, FBC)"}
+    - {id: venc2, chn: 2, codec: H265, size: 1600x1200, fps: 30, rc: CBR, bitrate: 8192, gop: 60, func: "cam5 direct (link, FBC)"}
+
+sw:
+  merge:
+    kind: merge
+    canvas: 6400x1200
+    grid: {cols: 4, rows: 1}
+
+output:
+  rtsp:
+    enable: true
+    port: 8554
+    streams:
+      - {id: rtsp0, venc: venc0, path: axstream0, audio: false}
+      - {id: rtsp1, venc: venc1, path: axstream1, audio: false}
+      - {id: rtsp2, venc: venc2, path: axstream2, audio: false}
+  uvc: {enable: false}
+  file: []
+
+features:
+  - {id: fanout, recipe: fanout_ivps}
+  - {id: direct, recipe: vin_venc_direct}
+  - {id: grid, recipe: grid_merge, params: {canvas: 6400x1200, cols: 4, rows: 1, tile: 1600x1200, scale: none}}
+
+links:
+  - {from: vin0.0, to: ivps_g0, mode: link}
+  - {from: vin1.0, to: ivps_g1, mode: link}
+  - {from: vin2.0, to: ivps_g2, mode: link}
+  - {from: vin3.0, to: ivps_g3, mode: link}
+  - {from: vin4.0, to: venc1, mode: link}
+  - {from: vin5.0, to: venc2, mode: link}
+  - {from: ivps0.0, to: "sw:merge", mode: frame}
+  - {from: ivps1.0, to: "sw:merge", mode: frame}
+  - {from: ivps2.0, to: "sw:merge", mode: frame}
+  - {from: ivps3.0, to: "sw:merge", mode: frame}
+  - {from: "sw:merge", to: venc0, mode: sendframe}
+
+constraints:
+  fps: 30
+  mosaic_max: 4
+  board_verify: true
+  must_not_change: ["src/sdk_hal", "src/common", "data/ini/*/*.ini", "Makefile", "Makefile.dynamic"]
+
+accept:
+  - "axstream0 为 6400x1200@30 的 1x4 拼接画面，四个 tile 均为源分辨率、无缩放"
+  - "axstream1/2 为 1600x1200@30 的直连码流（VIN chn0 -> VENC link，FBC）"
+  - "VIN chn0/1/2/3 各 30fps；VENC DropCnt=0"
+  - "参与拼接的 4 路 cam 不产生独立 VENC 通道"
+  - "ini 的拼接路数可调（1..4），画布宽度随之变化且不超过 VENC 8192 上限"
+
+notes:
+  - "拼接引擎 TDP（AX_IVPS_CropResizeTdp），与官方 multi_cam_uvc / sdk_hal_multigridedisp 一致"
+  - "画布必须非压缩：逐 tile 偏移写，FBC 块布局不支持偏移"
+  - "拼接源 IVPS 输出 FBC（生产态）；TDP 读 FBC 源是首个待验证点，失败则回退源 NONE（方案 B）"
+  - "1xN 横向：画布宽 = M x 1600，M<=4 时 6400，满足 VENC 8192 上限"
+  - "拼接路数来自 ini [multiGrideDisplay] grideSource（1..4）；其余 sensor 直连 VENC"

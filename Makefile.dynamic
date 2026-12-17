@@ -1,0 +1,238 @@
+CUR_PATH		:= $(shell pwd)
+# Same override as the top-level Makefile: out-of-tree builds pass
+# SDK_ROOT=<sdk_root> instead of relying on the ../../.. layout.
+SDK_ROOT		?= $(abspath $(CUR_PATH)/../../..)
+HOME_PATH		:= $(abspath $(SDK_ROOT))
+
+# Platform selection: ax650 (default), ax615 or ax637. The chip-specific source
+# list, include paths, link libraries and -DPLATFORM_* macro live in platform.mk.
+#
+# The SDKs also keep their build config in different places: AX650/AX615 ship
+# build/config.mak + build/rules.mak, while AX637 (M57) keeps them under
+# build/scripts and selects the board through p=/PLAT. On AX637 PLATFORM is
+# first assigned the SDK board name (ax637_demo_only_emmc) by the SDK; capture
+# the output paths that assignment derives, then switch PLATFORM to the chip
+# name used by sdk_hal/platform/<chip>/.
+ifneq ($(wildcard $(HOME_PATH)/build/config.mak),)
+SDK_BUILD_DIR		:= $(HOME_PATH)/build
+SDK_CONFIG_MAK		:= $(HOME_PATH)/build/config.mak
+SDK_RULES_MAK		:= $(HOME_PATH)/build/rules.mak
+else
+SDK_BUILD_DIR		:= $(HOME_PATH)/build/scripts
+SDK_CONFIG_MAK		:= $(HOME_PATH)/build/scripts/config.mk
+SDK_RULES_MAK		:= $(HOME_PATH)/build/scripts/rules.mk
+p ?= ax637_demo_only_emmc
+PLAT ?= ax637_demo_only_emmc
+endif
+
+include $(SDK_BUILD_DIR)/color.mk
+include $(SDK_CONFIG_MAK)
+
+ifeq ($(SDK_BUILD_DIR),$(HOME_PATH)/build/scripts)
+SDK_BOARD		:= $(PLATFORM)
+PLATFORM		:= ax637
+else
+# AX650/AX615 share the same build layout: derive the chip from the project name
+# (AX650_emmc -> ax650, AX615_nand -> ax615) unless the caller set PLATFORM.
+ifndef PLATFORM
+PLATFORM		:= $(shell echo $(PROJECT) | awk -F '_' '{print $$1}' | tr 'A-Z' 'a-z')
+endif
+endif
+
+SRC_RELATIVE_PATH	:= $(subst $(HOME_PATH)/,,$(CUR_PATH))
+ifeq ($(SRC_RELATIVE_PATH),$(CUR_PATH))
+# Out-of-tree build: the source tree is not under the SDK, so keep the object
+# directory stable instead of letting an absolute path leak into OBJ_OUT_PATH.
+SRC_RELATIVE_PATH	:= external/flex_vision
+endif
+
+# The SDKs lay out their build output differently: AX650 uses
+# build/out/$(PROJECT)/objs and a flat msp/out, AX615 uses
+# build/out/$(PROJECT)_$(LIBC)/objs and msp/out/$(ARCH)_$(LIBC), and AX637's
+# build/scripts/config.mk already provides OBJ_OUT_PATH / MSP_OUT_PATH.
+ifeq ($(PLATFORM),ax615)
+OBJ_OUT_PATH		:= $(OBJS_OUT_PATH)
+else ifeq ($(PLATFORM),ax637)
+# OBJ_OUT_PATH / MSP_OUT_PATH / ROOTFS_TARGET_PATH come from build/scripts/config.mk
+else
+PRJ_OUT_HOME		:= $(HOME_PATH)/build/out/$(PROJECT)
+OBJ_OUT_PATH		:= $(PRJ_OUT_HOME)/objs
+MSP_OUT_PATH		:= $(HOME_PATH)/msp/out
+endif
+TARGET_OUT_PATH		:= $(OBJ_OUT_PATH)/$(SRC_RELATIVE_PATH)
+
+SRC_PATH		:= $(CUR_PATH)/src
+SAMPLE_PATH		:= $(CUR_PATH)/..
+SRC_TCM_PATH		:= $(HOME_PATH)/msp/component/isp_proton/sensor/platform/tcm
+SRC_VSYNC_PATH		:= $(HOME_PATH)/msp/component/isp_proton/sensor/vsync_ctrl
+ISP_PROTON_PATH		:= $(HOME_PATH)/msp/component/isp_proton
+
+OUT_PATH		:= $(MSP_OUT_PATH)
+LIB_PATH		:= $(OUT_PATH)/lib
+SSL_PATH		:= $(HOME_PATH)/third-party/openssl
+
+include $(SRC_PATH)/sdk_hal/platform/$(PLATFORM)/platform.mk
+
+# output
+MOD_NAME		:= flex_vision
+OUTPUT			:= $(TARGET_OUT_PATH)/.obj
+
+# source - L1 main application layer
+SRCS			:= $(SRC_PATH)/main.c
+
+# source - L2 media control layer
+# There is exactly one PPL implementation directory: media_front_ppl (front-end typical ppl,
+# merged from the former per-scenario implementation directories). The
+# PPL_SCENARIO knob is kept so a future scenario can be added side by side.
+#   front_ppl (default) : two sensors, VIN dev0/dev4 with one pipe each (3 VIN chns)
+#                         -> 6 IVPS groups -> VENC0-4 / JENC5-6 (+ SKEL / IVES / RGN / tile)
+# Build with: make p=AX650_emmc PPL_SCENARIO=front_ppl clean all install -j128
+PPL_SCENARIO		?= front_ppl
+SRCS			+= $(SRC_PATH)/media_$(PPL_SCENARIO)/media_cfg.c
+SRCS			+= $(SRC_PATH)/media_$(PPL_SCENARIO)/media_flow.c
+SRCS			+= $(SRC_PATH)/media_$(PPL_SCENARIO)/media_thread_base.c
+SRCS			+= $(SRC_PATH)/media_$(PPL_SCENARIO)/media_imu.c
+SRCS			+= $(SRC_PATH)/media_$(PPL_SCENARIO)/media_cmd.c
+# Cross-board time-sync / frame-trigger session: media_tsync.c is always built;
+# non-AX637 platforms filter the calls in sdk_hal_tsync.c and return APP_SUCCESS.
+SRCS			+= $(SRC_PATH)/media_$(PPL_SCENARIO)/media_tsync.c
+# Stereo depth is built on both platforms; media_stereo.c compiles the no-op
+# entry points when PLAT_HAS_STEREO is 0 (AX615 has no GDC Work API).
+SRCS			+= $(SRC_PATH)/media_$(PPL_SCENARIO)/media_stereo.c
+
+# source - L3 SDK adaptation layer
+SRCS			+= $(SRC_PATH)/sdk_hal/sdk_hal_base.c
+SRCS			+= $(SRC_PATH)/sdk_hal/sdk_hal_sensor.c
+SRCS			+= $(SRC_PATH)/sdk_hal/sdk_hal_ivps.c
+SRCS			+= $(SRC_PATH)/sdk_hal/sdk_hal_multigridedisp.c
+SRCS			+= $(SRC_PATH)/sdk_hal/sdk_hal_venc.c
+SRCS			+= $(SRC_PATH)/sdk_hal/sdk_hal_skel.c
+SRCS			+= $(SRC_PATH)/sdk_hal/sdk_hal_ives.c
+SRCS			+= $(SRC_PATH)/sdk_hal/sdk_hal_audio.c
+SRCS			+= $(SRC_PATH)/sdk_hal/sdk_hal_rgn.c
+SRCS			+= $(SRC_PATH)/sdk_hal/sdk_hal_serdes.c
+SRCS			+= $(SRC_PATH)/sdk_hal/sdk_hal_stereo.c
+SRCS			+= $(SRC_PATH)/sdk_hal/sdk_hal_nt.c
+# AX TSF sync session wrapper: always built; non-AX637 platforms compile OK no-op stubs.
+SRCS			+= $(SRC_PATH)/sdk_hal/sdk_hal_tsync.c
+# Platform-specific HAL sources (stereo/GDC, TCM/PWM sync, platform ops)
+SRCS			+= $(PLATFORM_SRCS)
+
+# TSF include path (empty when the platform has no TSF support)
+ifeq ($(strip $(PLATFORM_TSF)),1)
+TSF_CINCLUDE	:= -I$(CUR_PATH)/data/patch/$(PLATFORM)/tsf
+else
+TSF_CINCLUDE	:=
+endif
+
+# source - L4 common support layer
+SRCS			+= $(wildcard $(SRC_PATH)/common/*.c)
+
+# source - platform sample common layer, vendored into sdk_hal/common_sdk_hal/<platform>
+# (the project owns its copy so a sensor that the common layer has not adapted can
+#  still be brought up from the ini + media_cfg defaults)
+SRCS			+= $(wildcard $(PLATFORM_COMMON_DIR)/*.c)
+
+# source - RTSP server (pure C: smolrtsp + RTSP session wrapper, ported from AX615)
+# The C++/live555 implementation (SAMPLE_PATH/rtsp) is no longer built.
+RTSP_LIB_PATH		:= $(SRC_PATH)/common/com_rtsp_lib
+SRCS			+= $(wildcard $(RTSP_LIB_PATH)/rtsp/*.c)
+SRCS			+= $(shell find $(RTSP_LIB_PATH)/smolrtsp/src -name '*.c')
+
+vpath %.c $(addsuffix :,$(dir $(patsubst %.c,%.o,$(SRCS))))
+
+# include paths
+CINCLUDE		+= -I$(SRC_PATH) \
+			   -I$(SRC_PATH)/sdk_hal \
+			   -I$(SRC_PATH)/sdk_hal/common_sdk_hal \
+			   -I$(PLATFORM_COMMON_DIR) \
+			   -I$(SRC_PATH)/sdk_hal/platform \
+			   -I$(SRC_PATH)/media_$(PPL_SCENARIO) \
+			   -I$(SRC_PATH)/common \
+			   $(TSF_CINCLUDE) \
+			   -I$(ISP_PROTON_PATH)/serdes/include \
+			   -I$(OUT_PATH)/include \
+			   -I$(SAMPLE_PATH) \
+			   -I$(RTSP_LIB_PATH)/rtsp \
+			   -I$(RTSP_LIB_PATH)/smolrtsp/include \
+			   -I$(RTSP_LIB_PATH)/smolrtsp/deps \
+			   $(PLATFORM_CINCLUDE)
+
+OBJS			:= $(addprefix $(OUTPUT)/,$(notdir $(patsubst %.c,%.o,$(SRCS))))
+DEPS			:= $(OBJS:%.o=%.d)
+
+# Platform consistency gate: every platform under src/sdk_hal/platform must expose the same
+# caps/build surface. Order-only so it runs before any object; "make clean" skips it.
+PLATFORM_CHECK		:= $(CUR_PATH)/data/sh/check_platform_consistency.sh
+LAYER_CHECK		:= $(CUR_PATH)/data/sh/check_layer_rules.sh
+.PHONY: platform_check layer_rules_check
+platform_check:
+	@bash $(PLATFORM_CHECK)
+layer_rules_check:
+	@bash $(LAYER_CHECK)
+
+$(OBJS): | platform_check layer_rules_check
+
+# exec
+TARGET			:= flex_vision
+
+# build flags
+# _GNU_SOURCE is needed by GNU extensions such as pthread_setname_np; it is placed in the
+# compile flags so .c files do not define it themselves (project convention: no macros in source files, keep them in headers/build flags).
+CFLAGS			:= ${EXEC_FLAG} -Wall -Wl,-rpath-link=$(LIB_PATH) -D_GNU_SOURCE $(PLATFORM_DEFINES)
+
+ifeq ($(debug),yes)
+CFLAGS			+= -O0 -ggdb3
+else
+CFLAGS			+= -O2
+endif
+
+# dependency
+CLIB			+= -L$(LIB_PATH)
+CLIB			+= $(PLATFORM_CLIB)
+CLIB			+= $(PLATFORM_THIRD_PARTY_CLIB)
+# AX TSF time-sync library (static, target AArch64 Linux; needs only libc/pthread/m/dl).
+ifeq ($(strip $(PLATFORM_TSF)),1)
+CLIB			+= $(CUR_PATH)/data/patch/$(PLATFORM)/tsf/libax_tsf_sync.a
+endif
+CLIB			+= -lm -lpthread -lrt -ldl
+
+# install
+INSTALL_BIN		:= flex_vision
+MV_TARGET		:= $(INSTALL_BIN)
+# Install the ini files required at runtime; the list is platform-specific.
+INSTALL_ETC		:= $(PLATFORM_INSTALL_ETC)
+# Prebuilt frame-pulse kernel module (may be empty on platforms without the feature).
+INSTALL_KO		:= $(PLATFORM_INSTALL_KO)
+INSTALL_DATA		:= $(CUR_PATH)/data/stereo
+
+# link
+LINK = $(CC)
+
+# Default target: build/install the application (platform_check is only a prerequisite).
+.DEFAULT_GOAL		:= all
+
+include $(SDK_RULES_MAK)
+
+# Resources are appended as an extra prerequisite of the shared install target (the
+# shared rules only install the binary + ini).
+.PHONY: install_res
+install: install_res
+
+# build/rules.mak on AX650 has no INSTALL_RES support, so a custom target installs the
+# application resources to /opt/bin/FlexVision/res (the AXP opt partition is copied in full by rootfs/Makefile).
+install_res:
+	@$(MKDIR) $(ROOTFS_TARGET_PATH)/bin/FlexVision/res
+	@-$(CP) -P -p -r $(CUR_PATH)/data/res/* $(ROOTFS_TARGET_PATH)/bin/FlexVision/res/
+	@$(ECHO) -e "\e[36;1m" "INSTALL   $(CUR_PATH)/data/res/* to $(ROOTFS_TARGET_PATH)/bin/FlexVision/res" "\033[0m"
+
+# Frame-pulse kernel module: [wireless_sync] enable=1 loads it from /opt/ko at runtime.
+.PHONY: install_ko
+install: install_ko
+
+install_ko:
+	@if [ -n "$(INSTALL_KO)" ]; then \
+		$(MKDIR) $(ROOTFS_TARGET_PATH)/ko; \
+		$(CP) -P -p $(INSTALL_KO) $(ROOTFS_TARGET_PATH)/ko/; \
+		$(ECHO) -e "\e[36;1m" "INSTALL   $(INSTALL_KO) to $(ROOTFS_TARGET_PATH)/ko" "\033[0m"; \
+	fi

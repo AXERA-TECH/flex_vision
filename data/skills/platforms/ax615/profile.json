@@ -1,0 +1,163 @@
+{
+  "schema": 1,
+  "platform": "ax615",
+  "display_name": "AX615",
+  "aliases": [
+    "ax615",
+    "AX615",
+    "AX615_nand",
+    "AX615_nor",
+    "AX615_emmc",
+    "AX615_fastnand",
+    "AX615_fastnor",
+    "AX615_nand_ddr64",
+    "AX615_nor_ddr64",
+    "AX615_haps"
+  ],
+  "sdk": {
+    "family": "AX615",
+    "build_entry": "build/config.mak",
+    "build_layout": "projects"
+  },
+  "build": {
+    "project_keys": [
+      "AX615_nand",
+      "AX615_nor",
+      "AX615_emmc",
+      "AX615_fastnand",
+      "AX615_fastnor",
+      "AX615_nand_ddr64",
+      "AX615_nor_ddr64",
+      "AX615_haps"
+    ],
+    "default_project": "AX615_nand",
+    "command": "make p=AX615_nand clean all -j$(nproc)",
+    "install_command": "make p=AX615_nand install",
+    "toolchain": "arm-rel-linux-uclibcgnueabihf-",
+    "arch": "arm",
+    "libc": "uclibc",
+    "bits": 32,
+    "out_dir": "msp/out/arm_uclibc",
+    "binary": "msp/out/arm_uclibc/bin/flex_vision",
+    "etc_dir": "msp/out/arm_uclibc/etc"
+  },
+  "runtime": {
+    "bin_dir": "/opt/bin",
+    "etc_dir": "/opt/etc",
+    "lib_paths": [
+      "/opt/lib"
+    ],
+    "kernel_hz": 100,
+    "default_host": null,
+    "network": {
+      "transport": "telnet-ssh",
+      "notes": "busybox 缺 tee/wget/nc；大文件需分块 base64；/opt/lib 必须有 libstdc++.so.6（libax_skel.so 依赖）"
+    }
+  },
+  "capabilities": {
+    "skel": true,
+    "ives": true,
+    "stereo": false,
+    "serdes": false,
+    "tcm_sync": false,
+    "vsync_ctrl": false,
+    "imu": true,
+    "venc_h264": true,
+    "venc_h265": true,
+    "venc_jpeg": true,
+    "proc_ax_proc": true,
+    "max_camera": 4,
+    "max_vin_chn": 16,
+    "max_venc_chn": 16
+  },
+  "sensor": {
+    "driver_root": "msp/component/isp_proton/sensor/driver",
+    "driver_layout": "<vendor>_<model>/",
+    "tuning_root": "msp/component/isp_proton/sensor/tuning_param/<vendor>_<model>",
+    "aiisp_model_dir": null,
+    "model_suffix": "AX615",
+    "ini_encode_convention": "legacy",
+    "ini_encode_sections": [
+      "[EncodeChn0]",
+      "[EncodeChn1]",
+      "[EncodeChn2]",
+      "[EncodeChn3]"
+    ],
+    "known_sensors": [
+      "sc438hai",
+      "mis20s1",
+      "sc850sl",
+      "sc450ai",
+      "sc235hai",
+      "sc285sl",
+      "sc4210",
+      "sc431hai",
+      "sc4336p",
+      "sc435hai",
+      "sc485sl",
+      "sc533hai",
+      "sc835hai",
+      "sc855sl",
+      "os04a10",
+      "os04d10",
+      "os08b10",
+      "imx678",
+      "imx675",
+      "imx664",
+      "imx415",
+      "imx585",
+      "gc8602",
+      "gc8613"
+    ]
+  },
+  "smoke": {
+    "ini": "cfg_sc438hai_single_4lan.ini",
+    "expected_streams": "chn0 H.265 2688x1520@30 -> axstream0；VENC/SKEL/IVES/AUDIO fail=0",
+    "expected_logs": [
+      "media_flow_setup done"
+    ],
+    "board_note": "实验室板 x.x.x.x（以用户当次给出的 IP 为准）"
+  },
+  "quirks": [
+    "32 位 ARM + uClibc：产物在 msp/out/arm_uclibc，禁止假设 aarch64/LP64",
+    "VIN/源池 FBC LOSSY level=4（level 10 会让 1080p 底部 chroma 行出现噪声）",
+    "Link 走 low-memory 模式（ring 128 行，2 块/相机）",
+    "MJPEG 接受 FBC 输入；IVPS 支持 SCL type 与 cascade",
+    "无 Stereo / GDC Work / SerDes / TCM sync / VSYNC ctrl，相关能力由 HAL 桩返回 APP_ERR_NOT_SUPPORT",
+    "旧 INI 的 [EncodeChn0..3] 未映射为 sub/JPEG 通道时，只按 data-driven 规则生成主码流",
+    "AX615 上开启 grid 时 AX_IVPS_DrawOsd 返回 0x800d010a，grid OSD 不可用（缺省关闭 grid）"
+  ],
+  "open_questions": [
+    "VO / VDEC 通路未纳入统一树，产品若依赖需单独评估",
+    "grid OSD 在 AX615 上的适配方式待定"
+  ],
+  "constraints": {
+    "vin_to_venc_link": {
+      "supported": "unknown",
+      "compress": "LOSSY",
+      "level": 4,
+      "level_range_8bit": [
+        1,
+        8
+      ],
+      "level_range_10bit": [
+        1,
+        10
+      ],
+      "stride_align": 256,
+      "verified_with": "",
+      "evidence": "profile quirks: FBC LOSSY4, link low-memory (ring 128, 2 blocks/camera); not measured in this run"
+    },
+    "vb_pool": {
+      "vin_chn_source": "common_pool",
+      "venc_in_fifo_depth": null,
+      "skel_queue_depth": null,
+      "safety_per_camera": null,
+      "verified_with": "",
+      "evidence": "low-memory link uses 2 blocks/camera; do not apply the AX650 formula"
+    },
+    "nt": {
+      "present": true
+    }
+  }
+}

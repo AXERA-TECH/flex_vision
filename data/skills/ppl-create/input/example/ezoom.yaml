@@ -1,0 +1,80 @@
+# e-zoom（T2）：IVPS tap -> CropResizeVpp -> SendFrame
+#
+# 现状：sdk_hal_ivps 把 IVPS 通道 crop 写死为 FALSE（P-33），VIN crop 实测不可用，
+# 因此本场景走"用户态取帧 + CropResizeVpp + SendFrame"的软件 e-zoom 路径。
+
+scene: ezoom
+platform: AX650_emmc
+ppl_type: video
+baseline: media_front_ppl
+
+sensors:
+  skill: sensor-adapt
+  board: AX650_emmc
+  cameras:
+    - {model: og02c10, count: 1}
+  overrides:
+    sync: none
+    sync_fps: 30
+  resolved:
+    base_ini: "data/skills/sensor-adapt/out/og02c10/cfg_og02c10_single_2lan.ini"
+    drivers: ["libsns_og02c10.so"]
+    tuning: ["OG02C10_sdr_t3dnr.bin"]
+    cameras:
+      - {cam: 0, dev: 0, pipe: 0, rx: 0, i2c: -1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+
+vin:
+  pipes:
+    - {id: vin_p0, cam: 0, dev: 0, pipe: 0, func: "single pipe, one chn for ezoom"}
+  channels:
+    - {id: vin0.0, pipe: vin_p0, chn: 0, size: 1600x1200, fps: 30,
+       fbc: true, compress: lossy4, func: "MAIN -> IVPS g0"}
+
+ivps:
+  groups:
+    - {id: ivps_g0, grp: 0, src_size: 1600x1200, src_fps: 30, func: "full-frame tap for software crop"}
+  channels:
+    - {id: ivps0.0, group: ivps_g0, chn: 0, filter: [SCL], size: 1600x1200, fps: 30,
+       func: "ezoom source (non-link, non-FBC)"}
+
+venc:
+  channels:
+    - {id: venc0, chn: 0, codec: H265, size: 800x600, fps: 30, rc: VBR, bitrate: 2048, gop: 60,
+       func: "ezoom output (UNLINK, SendFrame)"}
+
+sw:
+  zoom:
+    kind: send
+    canvas: 800x600
+
+output:
+  rtsp:
+    enable: true
+    port: 8554
+    streams:
+      - {id: rtsp0, venc: venc0, path: axstream0, audio: false}
+  uvc: {enable: false}
+  file: []
+
+features:
+  - {id: zoom, recipe: ezoom, params: {range: [1.0, 4.0], cmd: ezoom, source: ivps0.0, canvas: 800x600}}
+
+links:
+  - {from: vin0.0, to: ivps_g0, mode: link}
+  - {from: ivps0.0, to: "sw:zoom", mode: frame}
+  - {from: "sw:zoom", to: venc0, mode: sendframe}
+
+constraints:
+  fps: 30
+  board_verify: true
+  must_not_change: ["src/sdk_hal", "src/common", "data/ini/*/*.ini", "Makefile", "Makefile.dynamic"]
+
+accept:
+  - "axstream0 800x600@30 H.265 可拉流"
+  - "ezoom 1..4 倍切换后仍稳定 30fps，无 SendFrame 失败"
+  - "/proc/ax_proc/vin/statistics 计数递增，InFrmDrop=0"
+
+notes:
+  - "软件 e-zoom：IVPS 全帧非 link tap -> 按 zoom 比例取中心 crop box -> AX_IVPS_CropResizeV2Vpp -> SendFrame"
+  - "crop box 宽高取偶并对齐，避免 NV12 420 的奇偶问题"
+  - "每条请求后释放 dst block 与 src 帧；空帧时退避 2ms，不做固定帧周期 sleep"

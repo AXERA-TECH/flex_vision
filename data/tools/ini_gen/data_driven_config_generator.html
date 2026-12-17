@@ -1,0 +1,2520 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>flex_vision data-driven 配置生成器（选平台）</title>
+<style>
+  :root {
+    --bg:#f2f5fa; --card:#fff; --line:#e2e8f0; --line-2:#cbd5e1;
+    --ink:#0f172a; --ink-2:#334155; --mut:#64748b;
+    --acc:#4f46e5; --acc-2:#6366f1; --acc-soft:#eef2ff;
+    --ok:#15803d; --ok-bg:#f0fdf4; --ok-line:#bbf7d0;
+    --warn:#b45309; --warn-bg:#fffbeb; --warn-line:#fde68a;
+    --err:#b91c1c; --err-bg:#fef2f2; --err-line:#fecaca;
+    --radius:14px; --shadow:0 1px 2px rgba(15,23,42,.04), 0 10px 28px -18px rgba(15,23,42,.35);
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body {
+    margin:0; color:var(--ink);
+    font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
+    background:
+      radial-gradient(1100px 480px at 8% -12%, #e0e7ff 0%, transparent 55%),
+      radial-gradient(900px 420px at 105% -5%, #dbeafe 0%, transparent 52%),
+      var(--bg);
+    min-height:100vh;
+  }
+  ::selection { background:#c7d2fe; }
+  header {
+    position:sticky; top:0; z-index:20; padding:18px 28px; color:#f8fafc;
+    background:linear-gradient(112deg,#0b1220 0%,#1e1b4b 58%,#312e81 100%);
+    border-bottom:1px solid rgba(255,255,255,.09);
+    box-shadow:0 10px 30px -18px rgba(15,23,42,.8);
+  }
+  .hrow { max-width:1200px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+  header h1 { margin:0 0 3px; font-size:19px; font-weight:650; letter-spacing:.2px; }
+  header p { margin:0; color:#a5b4fc; font-size:12.5px; }
+  header code { background:rgba(255,255,255,.12); color:#e0e7ff; border:1px solid rgba(255,255,255,.12); }
+  .badges { display:flex; gap:7px; }
+  .badges span {
+    font-size:11.5px; font-weight:600; letter-spacing:.4px; color:#e0e7ff;
+    padding:5px 11px; border-radius:999px; border:1px solid rgba(165,180,252,.35);
+    background:rgba(99,102,241,.18);
+  }
+  main { max-width:1200px; margin:22px auto 8px; padding:0 18px; display:grid; grid-template-columns:1fr; gap:18px; }
+  .card {
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:18px 20px 20px; box-shadow:var(--shadow);
+    transition:box-shadow .18s ease, border-color .18s ease;
+  }
+  .card:hover { border-color:#d7dee9; box-shadow:0 1px 2px rgba(15,23,42,.04), 0 16px 34px -20px rgba(15,23,42,.45); }
+  .card h2 {
+    display:flex; align-items:center; gap:10px; margin:0 0 14px; padding-bottom:11px;
+    font-size:15px; font-weight:650; color:var(--ink);
+    border-bottom:1px dashed var(--line);
+  }
+  .step {
+    flex:none; display:inline-grid; place-items:center; width:26px; height:26px;
+    border-radius:9px; font-size:12.5px; font-weight:700; color:#fff;
+    background:linear-gradient(135deg,var(--acc),var(--acc-2));
+    box-shadow:0 5px 12px -6px rgba(79,70,229,.7);
+  }
+  h3.sub { margin:18px 0 8px; font-size:13.5px; font-weight:650; color:var(--ink-2); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px 16px; }
+  label.field { display:flex; flex-direction:column; gap:5px; font-size:12.5px; color:var(--ink-2); }
+  label.field span { color:var(--mut); font-size:12px; }
+  label.field .fhint { display:block; margin-top:-2px; color:var(--mut); font-size:11px; line-height:1.45; }
+  input,select {
+    width:100%; padding:7px 10px; border:1px solid var(--line-2); border-radius:9px;
+    font-size:13px; color:var(--ink); background:#fff; transition:border-color .15s, box-shadow .15s;
+  }
+  input:hover,select:hover { border-color:#94a3b8; }
+  input:focus,select:focus { outline:none; border-color:var(--acc); box-shadow:0 0 0 3px rgba(99,102,241,.18); }
+  input[type=checkbox] { width:auto; accent-color:var(--acc); }
+  .toolbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .row { display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  button {
+    cursor:pointer; border:none; border-radius:9px; padding:8px 15px; font-size:13px; font-weight:600;
+    color:#fff; background:linear-gradient(135deg,var(--acc),var(--acc-2));
+    box-shadow:0 6px 14px -8px rgba(79,70,229,.75);
+    transition:transform .12s ease, box-shadow .15s ease, filter .15s ease;
+  }
+  button:hover { filter:brightness(1.06); transform:translateY(-1px); box-shadow:0 9px 18px -9px rgba(79,70,229,.8); }
+  button:active { transform:translateY(0); }
+  button:focus-visible { outline:3px solid rgba(99,102,241,.4); outline-offset:2px; }
+  button.ghost { background:#fff; color:var(--ink-2); border:1px solid var(--line-2); box-shadow:none; font-weight:500; }
+  button.ghost:hover { border-color:#94a3b8; background:#f8fafc; filter:none; transform:none; box-shadow:none; }
+  button.danger { background:#fff; color:var(--err); border:1px solid #fca5a5; box-shadow:none; font-weight:500; }
+  button.danger:hover { background:var(--err-bg); border-color:#f87171; filter:none; transform:none; box-shadow:none; }
+  details.sensor, details.pathcard, details.advanced {
+    border:1px solid var(--line); border-radius:11px; margin-bottom:10px; background:#fcfdff; overflow:hidden;
+  }
+  details.sensor > summary, details.pathcard > summary, details.advanced > summary {
+    list-style:none; padding:11px 15px; cursor:pointer; font-weight:600; font-size:13.5px;
+    background:linear-gradient(180deg,#f8fafc,#f1f5f9); border-bottom:1px solid transparent;
+    display:flex; align-items:center; gap:8px; user-select:none;
+  }
+  details[open] > summary { border-bottom-color:var(--line); }
+  details > summary::-webkit-details-marker { display:none; }
+  details > summary::before {
+    content:"▸"; color:var(--mut); font-size:11px; flex:none; transition:transform .15s ease;
+  }
+  details[open] > summary::before { transform:rotate(90deg); }
+  details.pathcard > summary .tag { font-weight:650; color:var(--acc); }
+  details.pathcard > summary .meta { color:var(--mut); font-weight:400; font-size:12px; margin-left:2px; }
+  details.pathcard > summary .danger { margin-left:auto; }
+  .body { padding:13px 15px 15px; }
+  fieldset { border:1px solid var(--line); border-radius:10px; margin:12px 0; padding:11px 13px; background:#fff; }
+  fieldset legend { font-size:12px; color:var(--mut); padding:0 7px; }
+  textarea {
+    width:100%; height:460px; padding:13px 14px; border-radius:11px; resize:vertical;
+    font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    background:#0b1220; color:#dbe7f6; border:1px solid #1e293b;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  textarea:focus { outline:none; border-color:#4f46e5; box-shadow:0 0 0 3px rgba(79,70,229,.22); }
+  .hint { color:var(--mut); font-size:12px; }
+  code { background:#eef2f7; border:1px solid #e2e8f0; padding:1px 5px; border-radius:5px; font-size:12px; color:#4338ca; }
+  .caps { display:flex; flex-wrap:wrap; gap:7px; margin-top:12px; }
+  .caps .chip {
+    font-size:11.5px; font-weight:500; padding:4px 10px; border-radius:999px;
+    background:#f8fafc; border:1px solid var(--line); color:var(--ink-2);
+  }
+  .caps .chip.on { background:var(--ok-bg); border-color:var(--ok-line); color:var(--ok); }
+  .caps .chip.off { background:#f1f5f9; border-color:#e2e8f0; color:#94a3b8; }
+  .caps .chip.warn { background:var(--warn-bg); border-color:var(--warn-line); color:var(--warn); }
+  #chk { margin-top:8px; }
+  #bench { max-height:360px; overflow:auto; padding-right:5px; }
+  #bench::-webkit-scrollbar { width:8px; }
+  #bench::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:8px; }
+  #bench::-webkit-scrollbar-thumb:hover { background:#94a3b8; }
+  .chk-item {
+    display:flex; gap:8px; margin:7px 0; padding:8px 12px; font-size:12.5px; line-height:1.6;
+    border-radius:9px; border:1px solid transparent; color:var(--ink-2); background:#f8fafc;
+  }
+  .chk-item.ok { color:var(--ok); background:var(--ok-bg); border-color:var(--ok-line); }
+  .chk-item.warn { color:var(--warn); background:var(--warn-bg); border-color:var(--warn-line); }
+  .chk-item.err { color:var(--err); background:var(--err-bg); border-color:var(--err-line); font-weight:600; }
+  .chk-item.info { color:var(--mut); background:#f8fafc; border-color:var(--line); }
+  .chk-item b { font-weight:650; }
+  .func-venc { display:none; }
+  .func-venc.show { display:block; }
+  .path-actions { display:flex; gap:6px; }
+  .pdetail {
+    margin-top:10px; padding:10px 12px; border:1px dashed var(--line-2); border-radius:10px;
+    background:#f8fafc; font-size:12.5px; color:var(--ink-2);
+  }
+  .pdetail .prow { display:flex; gap:10px; margin:3px 0; align-items:baseline; }
+  .pdetail .prow .k { flex:none; min-width:92px; color:var(--mut); }
+  .pdetail .plabel { margin:8px 0 4px; font-weight:650; color:var(--ink-2); font-size:12px; }
+  .ptable { width:100%; border-collapse:collapse; font-size:12.5px; margin-top:12px; }
+  .ptable th, .ptable td { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  .ptable th { background:#f8fafc; color:var(--mut); font-weight:600; white-space:nowrap; }
+  .ptable td.mono, .pdetail .mono { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:11.5px; }
+  .ptable tr.row-err td { background:var(--err-bg); }
+  .ptable tr.row-warn td { background:var(--warn-bg); }
+  .ini-loc { flex:none; min-width:44px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:11.5px; opacity:.85; }
+  #iniIn { height:220px; }
+  input[type=file] { font-size:12.5px; color:var(--ink-2); }
+  .sumline { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .sumline .pill { font-size:12px; font-weight:600; padding:3px 10px; border-radius:999px; border:1px solid var(--line); background:#f8fafc; color:var(--ink-2); }
+  .sumline .pill.err { color:var(--err); background:var(--err-bg); border-color:var(--err-line); }
+  .sumline .pill.warn { color:var(--warn); background:var(--warn-bg); border-color:var(--warn-line); }
+  .sumline .pill.ok { color:var(--ok); background:var(--ok-bg); border-color:var(--ok-line); }
+  .pipewrap { overflow-x:auto; margin-top:10px; }
+  .pipewrap svg { display:block; }
+  /* 步骤导航 */
+  .stepnav { position:sticky; top:8px; z-index:20; display:flex; gap:6px; flex-wrap:wrap; padding:6px; border:1px solid var(--line); border-radius:12px; background:#fff; box-shadow:var(--shadow); }
+  .stepnav a {
+    padding:6px 12px; border-radius:8px; font-size:12.5px; font-weight:600; color:var(--mut);
+    text-decoration:none; transition:background .15s, color .15s;
+  }
+  .stepnav a:hover { background:var(--acc-soft); color:var(--acc); }
+  .stepnav a.on { background:linear-gradient(135deg,var(--acc),var(--acc-2)); color:#fff; box-shadow:0 6px 14px -9px rgba(79,70,229,.8); }
+  /* 首屏卡片强调 */
+  .card.primary-card { border-color:#c7d2fe; background:linear-gradient(180deg,#fbfcff,#fff 90px); }
+  .card.primary-card h2 { border-bottom-style:solid; }
+  /* path 添加入口菜单 */
+  .menu-wrap { position:relative; display:inline-block; }
+  .menu {
+    position:absolute; z-index:30; left:0; top:calc(100% + 6px); min-width:240px;
+    padding:6px; border:1px solid var(--line-2); border-radius:12px; background:#fff;
+    box-shadow:0 18px 40px -20px rgba(15,23,42,.55); display:none;
+  }
+  .menu.open { display:block; }
+  .menu button {
+    display:flex; width:100%; justify-content:flex-start; gap:8px; padding:8px 11px;
+    border-radius:8px; background:transparent; color:var(--ink-2); box-shadow:none; font-weight:500; text-align:left;
+  }
+  .menu button:hover { background:var(--acc-soft); color:var(--acc); transform:none; filter:none; box-shadow:none; }
+  .menu button:disabled { color:#cbd5e1; cursor:not-allowed; background:transparent; }
+  .menu .mtitle { padding:4px 10px 6px; font-size:11px; font-weight:650; color:var(--mut); letter-spacing:.4px; }
+  /* 实时状态条 */
+  .statusbar {
+    display:flex; gap:14px; flex-wrap:wrap; align-items:center; margin-top:10px; padding:9px 13px;
+    border:1px solid var(--line); border-radius:10px; background:#f8fafc; font-size:12.5px; color:var(--ink-2);
+  }
+  .statusbar b { font-weight:650; }
+  .digest { margin-top:10px; }
+  .digest:empty { display:none; }
+  .digest .dhead { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; font-size:12.5px; color:var(--ink-2); margin-bottom:4px; }
+  .digest .ptable { margin-top:0; }
+  .digest .ptable td { padding:5px 8px; }
+  .digest a.pdig { color:var(--acc); font-size:12px; text-decoration:none; white-space:nowrap; }
+  .digest a.pdig:hover { text-decoration:underline; }
+  .digest .ptable tbody tr:hover td { background:#f8faff; }
+  .statusbar .sb-ok { color:var(--ok); }
+  .statusbar .sb-warn { color:var(--warn); }
+  .statusbar .sb-err { color:var(--err); }
+  .statusbar .sb-pill { padding:2px 9px; border-radius:999px; background:#fff; border:1px solid var(--line); }
+  details.pathcard { transition:border-color .15s, box-shadow .15s; }
+  details.pathcard:hover { border-color:#c7d2fe; box-shadow:0 10px 24px -20px rgba(79,70,229,.55); }
+  #iniIn { min-height:170px; height:220px; }
+  /* 三步上手 */
+  .quickstart { display:flex; gap:10px; flex-wrap:wrap; margin:2px 0 14px; }
+  .quickstart .qs {
+    flex:1 1 220px; padding:10px 13px; border:1px solid var(--line); border-radius:10px;
+    background:#fff; font-size:12.5px; line-height:1.6; color:var(--ink-2);
+  }
+  .quickstart .qs b { display:block; margin-bottom:3px; color:var(--acc); font-size:12.5px; }
+  /* 扩展项：默认折叠，标题弱化 */
+  details.advanced { background:#fbfcfd; }
+  details.advanced > summary { font-weight:550; font-size:13px; color:var(--mut); }
+  details.advanced .body { padding:12px 14px; }
+  footer { max-width:1200px; margin:4px auto 26px; padding:0 20px; color:var(--mut); font-size:12px; text-align:center; }
+  @media (max-width:640px) {
+    header { padding:14px 16px; position:static; }
+    main { padding:0 12px; gap:14px; }
+    .card { padding:15px 14px 16px; }
+    .badges { display:none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div>
+      <h1>flex_vision · 配置生成器</h1>
+      <p>导入现有 <code>cfg_*.ini</code> 查看和修改，或从零搭一路路输出，最后导出配置文本 · 按 AX650 / AX615 / AX637 的硬件能力自动校验 · 离线可用</p>
+    </div>
+    <div class="badges"><span>AX650</span><span>AX615</span><span>AX637</span></div>
+  </div>
+</header>
+
+<main>
+  <nav class="stepnav" aria-label="步骤导航">
+    <a href="#sec0" class="on">0 导入 / 新建</a>
+    <a href="#sec1">1 全局</a>
+    <a href="#sec2">2 Sensor</a>
+    <a href="#sec3">3 输出通道</a>
+    <a href="#sec4">4 校验</a>
+    <a href="#sec5">5 生成</a>
+  </nav>
+
+  <div class="card primary-card" id="sec0">
+    <h2><span class="step">0</span>导入现有 ini · 或新建配置</h2>
+    <div class="row">
+      <label class="field" style="min-width:180px"><span>目标平台 [platform] PLAT_FORM（随时可切换）</span>
+        <select id="platform">
+          <option value="ax650">AX650</option>
+          <option value="ax615">AX615</option>
+          <option value="ax637">AX637</option>
+        </select>
+      </label>
+      <span class="hint">决定写到 ini 里的 PLAT_FORM 与校验用的通道上限；切换后下面各步立即按新平台重算。</span>
+    </div>
+    <details class="advanced">
+      <summary>扩展：平台能力参数（各路输出的通道/分辨率上限）</summary>
+      <div class="body">
+        <div class="caps" id="caps"></div>
+      </div>
+    </details>
+    <div class="quickstart">
+      <div class="qs"><b>① 有现成的 ini</b>选择文件或把内容粘贴到下面；点「校验 ini」检查问题，再点「导入到表单」——下方会直接列出每路输出和整条拓扑。</div>
+      <div class="qs"><b>② 从零开始</b>点「新建空白配置」，到第 3 步用「+ 添加 path」挑一路输出：视频、抓拍或算法。</div>
+      <div class="qs"><b>③ 出结果</b>第 5 步点「生成 ini」并下载；配置文本就是最终产物。</div>
+    </div>
+    <div class="row">
+      <input type="file" id="iniFile" accept=".ini,.txt">
+      <button id="ini_check">校验 ini</button>
+      <button id="ini_import" class="ghost">导入到表单</button>
+      <button id="new_cfg" class="ghost">✨ 新建空白配置</button>
+    </div>
+    <textarea id="iniIn" spellcheck="false" placeholder="把 cfg_*.ini 的内容粘贴到这里，或直接选择文件（选择文件后自动校验）。"></textarea>
+    <div id="iniChk"><span class="hint">校验结果会在这里按 错误 / 告警 / 提示 分级显示，并带行号。</span></div>
+    <details class="advanced">
+      <summary>扩展：指定校验平台 / 校验当前生成结果 / 校验规则说明</summary>
+      <div class="body">
+        <div class="row">
+          <label class="field" style="min-width:270px"><span>校验平台（同一份 ini 可跨平台校验）</span>
+            <select id="ini_platform">
+              <option value="auto" selected>跟随第 0 步的目标平台（ini 里的 PLAT_FORM 不同会告警）</option>
+              <option value="ax615">按 AX615 校验</option>
+              <option value="ax650">按 AX650 校验</option>
+              <option value="ax637">按 AX637 校验</option>
+              <option value="all">三平台对比（同一份 ini 在 615/650/637 的差异）</option>
+            </select>
+          </label>
+          <button id="ini_from_gen" class="ghost">校验当前生成结果</button>
+        </div>
+        <p class="hint">校验规则对齐 <code>src/common/com_cfg_parse.c</code>：节/键拼写（区分大小写）、必填项、<code>[sensorN]</code> 硬件参数、<code>[pathN]</code> 语义与平台能力。文件是否存在（sensor .so / tuning bin / 公共池）只能在板端确认。</p>
+      </div>
+    </details>
+    <div id="importSummary" class="digest"></div>
+    <div id="importPipe" class="pipewrap" style="display:none"></div>
+    <div class="statusbar" id="liveStatus"><span class="hint">当前表单状态会在这里实时显示。</span></div>
+  </div>
+
+  <div class="card" id="sec1">
+    <h2><span class="step">1</span>全局参数</h2>
+    <details class="advanced">
+      <summary>扩展：全局参数（tuning 路径 / 同步模式 / ppl_type，通常保持默认）</summary>
+      <div class="body">
+        <div class="grid">
+          <label class="field"><span>[path] tuning_bin_path</span>
+            <small class="fhint">板端存放 tuning .bin（画质参数）的目录</small>
+            <input id="g_tuning_bin_path" value="/opt/etc/"></label>
+          <label class="field"><span>[path] sns_drv_path</span>
+            <small class="fhint">板端存放 sensor 驱动 .so 的目录</small>
+            <input id="g_sns_drv_path" value="/soc/lib/"></label>
+          <label class="field"><span>[ppl_des] ppl_type</span>
+            <small class="fhint">流水线类型，当前只用 0（采集→处理→编码）</small>
+            <select id="g_ppl_type"><option value="0" selected>0 视频（VIN→IVPS→VENC）</option><option value="1">1 后端（预留，当前未实现）</option></select></label>
+          <label class="field"><span>[sensor_top] sync_mode</span>
+            <small class="fhint">多摄要不要硬件同步：0 各自跑；2/3 跟随统一同步信号（需要内核模块和接线）</small>
+            <select id="g_sync_mode">
+              <option value="0" selected>0 各 sensor 自由运行（master）</option>
+              <option value="2">2 PWM（ax_vsync_ctrl.ko）</option>
+              <option value="3">3 GPIO/TCM（ax_ftc.ko）</option>
+            </select></label>
+          <label class="field"><span>[sensor_top] sync_fps（0=不写，运行时按 30）</span>
+            <small class="fhint">同步时的统一帧率，同时也是 sensor/IVPS 帧率；0 表示不写进 ini</small>
+            <input id="g_sync_fps" type="number" min="0" max="120" value="0"></label>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <div class="card" id="sec2">
+    <h2><span class="step">2</span>摄像头（Sensor）</h2>
+    <div class="row">
+      <label class="field" style="min-width:140px"><span>摄像头数量 sensor_num（≤ 平台上限）</span>
+        <input id="sensor_num" type="number" min="1" max="8" value="1"></label>
+      <button id="apply" class="ghost">应用数量</button>
+      <button id="copy0" class="ghost">把 sensor0 复制到其余路</button>
+      <span class="hint">先填分辨率和帧率；接线参数在每路的「扩展」里。</span>
+    </div>
+    <div id="sensors"></div>
+  </div>
+
+  <div class="card" id="sec3">
+    <h2><span class="step">3</span>输出通道 [pathN]</h2>
+    <p class="hint">一条 path = 一路输出（一路 RTSP 视频、一路抓拍、或一路算法输入）。选好类型，填分辨率和帧率即可，其余保持默认；编码器和 IVPS 通道会自动分配。</p>
+    <div class="row">
+      <div class="menu-wrap">
+        <button id="add_path">+ 添加 path ▾</button>
+        <div class="menu" id="add_menu">
+          <div class="mtitle">视频 / 抓拍</div>
+          <button id="add_main" data-kind="main">主码流 · H.264 / H.265 视频</button>
+          <button id="add_sub" data-kind="sub">子码流 · 分辨率较小的一路视频</button>
+          <button id="add_jpeg" data-kind="jpeg">MJPEG 抓拍 · JPEG 编码</button>
+          <div class="mtitle">算法 / 其他</div>
+          <button id="add_skel" data-kind="skel">骨骼 / 车辆检测</button>
+          <button id="add_ives" data-kind="ives">运动检测</button>
+          <button id="add_user" data-kind="user">用户自定义算法</button>
+          <button id="add_stitch" data-kind="stitch">拼接画布源</button>
+        </div>
+      </div>
+      <button id="dup_path" class="ghost">复制末条 path</button>
+      <button id="rand_gen">🎲 随机生成（func 随机 / 子码流）</button>
+      <span class="hint">共 <span id="path_count">0</span> 条</span>
+    </div>
+    <details class="advanced">
+      <summary>扩展：[pathN] 字段含义与约束</summary>
+      <div class="body">
+        <p class="hint">一条 <code>[pathN]</code> = 一个 IVPS 输出通道；<code>func</code> 决定下游消费者：<code>venc</code>=编码、<code>skel</code>=骨骼/车辆检测、<code>ives</code>=运动检测、<code>user</code>=用户算法、<code>stitch</code>=拼接画布源（STITCH_SRC）。IVPS grp/chn 必须从 0 连续、每 grp chn 数/每 chn 宽度受平台能力限制。</p>
+      </div>
+    </details>
+    <div id="paths"></div>
+    <h3 class="sub">Path 详情一览</h3>
+    <p class="hint">每行由当前表单实时计算：实际 IVPS 引擎/滤波实例、VENC 通道组、RTSP 号、帧与池内存估算。红色行表示该 path 有校验错误，黄色行有告警。</p>
+    <div id="pathTable"><span class="hint">添加 path 后这里显示逐条详情。</span></div>
+  </div>
+
+  <div class="card" id="sec4">
+    <h2><span class="step">4</span>校验结果</h2>
+    <div id="chk"><span class="hint">添加 path 后这里显示拓扑校验结果。</span></div>
+    <details class="advanced">
+      <summary>扩展：三平台通用性对比（AX650 / AX615 / AX637）</summary>
+      <div class="body">
+        <div id="allchk"><span class="hint">这里判定当前拓扑是否能在三块板上都跑通。</span></div>
+      </div>
+    </details>
+    <details class="advanced">
+      <summary>扩展：板上实测记录（2026-11-22 三平台回归）</summary>
+      <div class="body">
+        <div id="bench">
+      <div class="chk-item ok">✅ 2026-11-22 三平台随机 ini 回归（AX650 5 组 / AX615 4 组 / AX637 8 组）：<b>AX650</b>（x.x.x.x）cfg650_r6501~r6505 全部 ALIVE —— r6501 1080p H.264 + 720p H.264 各 331 帧；r6502 双路 29.81/15.38fps（FrmEnc 261/130）；r6503 单路 29.81fps（261 帧）；r6504 同组四路 3840×2160 JPEG + 1280×720 JPEG + SKEL 720p@15 + IVES 360p@5 → VENC 两路各 331 帧、SKEL 163 帧、IVES 55 帧（motion=1）、VIN 332 帧 0 timeout；r6505 双路 261/129 帧。<b>AX615</b>（x.x.x.x，V3.14.0_20260915143730，legacy sensor ABI）cfg615_r6151~r6154 全部 ALIVE 出流（13~26fps）；单摄 mis20s1 2M30 → 25.9fps、EncSucCnt 236；双摄 sc438+mis20s1 → 26.9fps、EncSucCnt 466。<b>AX637</b>（x.x.x.x，IMX273 1440×1080@60 slave）见下条测试记录</div>
+      <div class="chk-item warn">⚠️ AX615 2688×1520@30 单路输出（fbc=1 + lowmem）干净启动复测仍 <b>0 帧</b>：IVPS GDC/SCL InCnt=2、Fail1=52/54、OutCnt=0，VENC FrmRecv 53 帧全部 Discarded；同一 sensor 换成 1920×1080 输出即正常出流（双摄 26.9fps）。fbc=0 或 linkMode=offline 的变体直接 <code>media_flow_setup</code> 失败。→ AX615 上 4M 分辨率建议改为 ≤1080p 输出，不要用 2688×1520 恒等缩放路径</div>
+      <div class="chk-item ok">✅ AX637 跑 AX637 功耗测试场景：case1/2（2M30 H.264/JPEG，1920×1080 上采样）→ IVPS grp0 chn0 344 帧/12s、OutFps 29.98、Fail1/Fail2=0，H.264/JPEG 均出流；case7 无编码 1440×1080@30 → OutFps 29.98；4M30（case3/4，2560×1440）与 8M30（case5/6，3840×2160）→ IVPS VPP0 Fail1=314/628（隔帧失败）、OutCnt=0、VENC/JENC 0 帧（case7~9 是 4M30 的无编码/关小核/降频变体，同分辨率同样不可行）。<b>结论（2026-11-23 更正）：不是 VPP 像素上限，而是公共 VB 池块按 sensor 几何（1440×1080 → stride 1472 → 2328KB）分配，IVPS 输出帧必须装进池块。</b>fbc=0 时 1920×1080 就已经 OutCnt=0（未压缩 3.11MB &gt; 2.33MB）；fbc=1 靠压缩把更大的帧塞进同一块，实测 1920×1080 / 1920×1440 / 2176×1440 通过，2304×1440 起失败。《AX IVPS API 文档》给出的 VPP 硬件限制是 3840×4096、缩放 [1/16,16]，所以 3.13MP 不是 VPP 边界。<b>2026-11-23 已按此根因修复：media_cfg_mem_init() 为每条输出大于 sensor 几何的 [pathN] 自动增加一个未压缩公共 VB 池（输出几何 × 6 块）。</b>同一块板复测：1920×1080 / 2560×1440 / 3840×2160 在 fbc=0 下均 29.9fps、IVPS Fail1=0（3840×2160 H.264 SeqNum 885、JPEG FrmEnc 751），1440×1080 常规配置仍只有 sensor 池、无行为变化；case3~6（4M30/8M30 H.264+JPEG）因此可在本板跑通。case10/11 双摄需要第二颗 sensor，本板 sensor_num=1</div>
+      <div class="chk-item info">ℹ️ AX637 4M/8M 的失败形态是 VPP Fail1 逐帧增长（≈总任务一半以上）、OutCnt=0、下游 GetStream 超时 <code>0x80070282</code>。2026-11-23 对照实验（同一块板、同一 2328KB 池块、仅改 fbc）：1920×1440 fbc=1 → OutCnt=940/Fail1=0；同尺寸 fbc=0 → OutCnt=0/Fail1=951。故根因是<b>公共 VB 池块容量</b>，不是 VPP 缩放能力/链路；新增按输出几何分配的池后 fbc=0 也能出流。<b>排障方法：0 帧时先看 <code>dmesg</code> / <code>/var/log/syslog</code> 的 IVPS/VPP/VIN 报错（池分配失败、VPP 限制、VIN timeout 各有不同日志），再结合 <code>/proc/ax_proc/{ivps,venc,jenc,pool}</code> 计数下结论。</b>case8/9（小核关闭、降频）与 case12/13（ephy/usb 开关）属于环境操作，不改 pipeline，可在 2M30 配置上做</div>
+      <div class="chk-item info">ℹ️ 三块板都保留脏状态陷阱：异常退出或多次 kill/restart 后内核 IVPS/VENC 会继续空跑，再启动报 <code>AX_POOL_SetConfig 0x800b0115</code> 或 <code>sdk_hal_ivps_setup failed</code>；换拓扑/换 ini 前重启板子，重新验证时要一次一启动</div>
+      <div class="chk-item ok">✅ AX650（S223_AX650A_IMX678_01，IMX678 4K）：MJPEG 1920x1080@30 + H.264 1280x720@30 + SKEL 720p/10 + IVES 360p/5 → axstream0/2 均出流；H.265 3840x2160@30(fbc=1) + MJPEG 1920x1080@30 + SKEL + IVES 同组 4 通道 → VENC FrmRecv≈385/12s（30fps）；H.265 4K + H.264 720p + MJPEG 720p 三编码器同组（vencChn 0/2/4 分属三个 pair）→ axstream0/2/4 = hevc/h264/mjpeg，FrmRecv≈730/24s；ffmpeg 均能解出帧（MJPEG RFC 2435 打包正确）</div>
+      <div class="chk-item ok">✅ AX615（双摄 mis20s1）：H.265 1920x1080@30(lowmem, fbc=1) + MJPEG 1920x1080@30(lowmem, fbc=1) + SKEL + IVES → axstream0/2 各约 120 帧/4s；另测单摄 5 通道组（h265 chn0 lowmem + jpeg chn2 + skel + h264 chn4 + ives）→ axstream0/2/4 = hevc/mjpeg/h264 各 30fps（同组第二条 lowmem 自动回落到 offline），ffmpeg 解出 1920x1080 帧；AX615 的 MJPEG 可吃 FBC 输入</div>
+      <div class="chk-item ok">✅ AX637（IMX273 8-lane，DHCP 换 IP，曾 x.x.x.x）：单路 data-driven link=1 1440x1080@60 → H.264 368 帧/6s、MJPEG 360 帧/6s，ffmpeg 均解出完整帧；fbc=1 同样出流（H.264 308 帧/5s、MJPEG 300 帧/5s，IVPS filter Fbc LOSSY level 4）。✅ 同组双路 link=1 已验证可用（公用池 20 block/camera）：干净启动后 H.264 chn0 1440x1080@30 + H.264 chn1 720x540@30 → IVPS 两通道各 432 帧/15s、OutCnt=432，VENC FrmRecv/FrmEnc=432、29.9fps、EncFail=0；H.264 chn0 + MJPEG chn2 同样两路 IVPS 各 402 帧，JENC chn2（MJPEG 720x540, link=Y）持续编码。✅ 同组三路（H.264 1440x1080@30 + H.264 720x540@30 + MJPEG 640x360@15）→ IVPS chn0/1/2 OutCnt=521/521/261，Fail1/Fail2 全 0，VENC chn0/1 29.9fps，JENC chn2 link=Y、SrcFr/DstFr=15/15。❌ 四路即超出公用池：JPEG 两通道只拿到 4/3 个块，chn0 Fail1=309/633（隔帧失败），VENC 掉到 6.6fps；五路各卡 4 帧。故 AX637 <code>maxIvsOutChn=3</code>；传感器必须 eMasterSlaveSel=1（slave）</div>
+      <div class="chk-item info">ℹ️ AX637 双路只有 3 帧的根因是<b>公用 VB 池不够</b>，不是平台限制：10 block/camera 时同组两条 link=1 每条只能拿到 3 个输出块（IVPS chn0 Fail1 攀升、两路 OutCnt=3，VENC 两路 FrmRecv=3、OutFps=0），改为 20 block/camera 后稳定 29.9fps（已写入 <code>platform/ax637/platform_caps.h</code> 的 <code>SDK_HAL_VB_SRC_BLK_PER_CAM</code>）。另外仍有脏状态陷阱：异常退出后内核 IVPS/VENC 会继续空跑（无用户态进程），再启动报 <code>AX_POOL_SetConfig 0x800b0115</code>；换拓扑前请重启板子</div>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <div class="card" id="sec5">
+    <h2><span class="step">5</span>生成结果</h2>
+    <p class="hint">这里就是最终 ini：改文件名后点「下载 .ini」即可，放到开发板 <code>/opt/etc/</code> 下使用。</p>
+    <div class="toolbar" style="margin-bottom:10px">
+      <button id="gen">生成 ini</button>
+      <button id="dl" class="ghost">下载 .ini</button>
+      <button id="cp" class="ghost">复制</button>
+      <input id="fname" value="cfg_data_driven.ini" style="width:240px">
+    </div>
+    <textarea id="out" spellcheck="false" placeholder="点「生成 ini」后这里显示配置文本。"></textarea>
+  </div>
+</main>
+<footer>flex_vision data-driven pipeline · 平台能力取自 platform_caps.h · 生成的 ini 请先在对应开发板上实跑验证</footer>
+
+<script>
+"use strict";
+
+/* 脚本一旦抛异常，页面会静默失效（例如 path 一直显示 0 条），这里把错误直接显示出来 */
+window.addEventListener("error", e => {
+  try {
+    let b = document.getElementById("jsErr");
+    if (!b) {
+      b = document.createElement("div");
+      b.id = "jsErr";
+      b.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:9999;background:#7f1d1d;color:#fff;padding:8px 14px;font:13px/1.5 monospace";
+      document.body.appendChild(b);
+    }
+    b.textContent = `页面脚本出错：${e.message}（第 ${e.lineno} 行）— 功能可能不完整，请把这条信息反馈`;
+  } catch (_) { }
+});
+
+/* ============================ 平台能力表 ============================
+ * 与 src/sdk_hal/platform/<chip>/platform_caps.h 一一对应（提交 bc722b0 时的取值）。
+ * 只读：切换平台时据此渲染能力 chip 并校验 [pathN] 拓扑。 */
+const PLATFORMS = {
+  ax650: {
+    name:"AX650", maxCamera:8, maxGrp:8, maxChnPerGrp:5, grpWidth:3840, grpHeight:4096,
+    chnMaxW:[3840,3840,3840,3840,3840,0],
+    hasSclType:false, phaseChnMask:0, hasCascade:false,
+    maxSkelPath:1, maxIvesPath:1, hasSkel:true, hasIves:true,
+    lowmemLink:false, fbcLevel:4, fbcAllowed:true, jpegFbc:false,
+    codecs:["h265","h264","jpeg"],
+    note:"TDP/VPP/VGP/GDC 四引擎，VPP 1进4出，无 eSclType/无 cascade，无低内存 HSK 链接；JPEG/MJPEG 编码器不接受 FBC 压缩输入（fbc=1 时 JPEG 通道 GetStream 一直超时，media_cfg 自动把 JPEG 路径的 fbc 置 0），H.26x 仍可 fbc=1",
+  },
+  ax615: {
+    name:"AX615", maxCamera:4, maxGrp:3, maxChnPerGrp:5, grpWidth:3840, grpHeight:2160,
+    chnMaxW:[3840,3840,1280,1920,720,0],
+    hasSclType:true, phaseChnMask:0b00101, hasCascade:true,
+    maxSkelPath:1, maxIvesPath:1, hasSkel:true, hasIves:true,
+    lowmemLink:true, fbcLevel:4, fbcAllowed:true, jpegFbc:true,
+    maxFiltersPerGrp:5, vinLossy:true,
+    codecs:["h265","h264","jpeg"],
+    note:"VGP/VPP/GDC(+SCL)，多相位仅 chn0/chn2，支持 cascade 与低内存 HSK 链接；每组 filter 实例上限 5（GDC+每通道SCL+非chn0的VGP ≤5，第 6 个 VGP 实测不出帧）；源池与 VIN chn0 YUV 都是 LOSSY level 4（level 10 会少写底部 chroma 行，1080p 尾部约 108/540 行花屏），fbc=0 输出必须落进 SKEL(720p)/IVES(360p) 未压缩 tap 池，否则 1080p 等大分辨率无池可分配整组 0 帧；2688×1520 恒等缩放单路实测 0 帧（IVPS GDC/SCL Fail1=52/54、OutCnt=0），sc438 4M 场景请改为 ≤1920×1080 输出",
+  },
+  ax637: {
+    name:"AX637", maxCamera:4, maxGrp:4, maxChnPerGrp:6, grpWidth:3840, grpHeight:4096,
+    chnMaxW:[3840,3840,3840,3840,3840,3840],
+    hasSclType:false, phaseChnMask:0, hasCascade:false,
+    maxSkelPath:0, maxIvesPath:0, hasSkel:false, hasIves:false,
+    lowmemLink:false, fbcLevel:4, fbcAllowed:true, jpegFbc:true,
+    maxIvsOutChn:3, pathPoolFromSensor:true,
+    codecs:["h264","jpeg"],
+    note:"VGP/VPP/GDC+SCL，无 SKEL/IVES 组件，无低内存 HSK 链接，无 H.265 编码（硬编仅 H.264/JPEG/MJPEG）；path fbc=1 已验证可用（H.264/MJPEG 1440x1080@60，IVPS filter LOSSY level 4）；VPP 硬件限制见《AX IVPS API 文档》：最大 3840×4096、缩放 [1/16,16]、stride 16B/宽高 2B 对齐，没有 3.1MP 像素上限。4M30/8M30（2560×1440/3840×2160）实测 OutCnt=0 的根因是公共 VB 池块按 sensor 几何分配（1440×1080 → stride 1472 → 2328KB）：IVPS 输出帧必须装进池块，fbc=0 时 1920×1080 即 0 帧；fbc=1 靠压缩落进同一块，实测 1920×1080 / 1920×1440 / 2176×1440 通过、2304×1440 起失败（旧二进制复测：Fail1=281/562、OutCnt=0，SDK 日志只有 VENC <code>AX_ERR_VENC_NOT_START</code>，IVPS/VPP level-7 日志没有分配报错）。media_cfg_mem_init 现已为输出大于 sensor 几何的 path 自动增加按输出几何分配的未压缩公共池（6 块/path），实测 fbc=0 下 1920×1080、2560×1440、3840×2160 均 29.9fps/Fail1=0，case3~6 可跑；代价是每条放大 path 约占 6×w×h×1.5 字节 CMM。FBC 打开时 stride 按 128B 对齐（sdk_hal_ivps.c 已 ALIGN_UP_128），VPP FBC 仅 YUV420-8 lossy；同一 grp 最多 3 条 link=1 路径（1440x1080@30 + 720x540@30 + MJPEG 640x360@15 实测 29.9/29.9/15fps，Fail1/Fail2=0），上限来自公用 VB 池 20 block/camera：每通道 FIFO 可占 4 block，4 通道实测即饿死（JPEG 两通道卡在 4/3 帧，chn0 隔帧失败，VENC 掉到 6.6fps），5 通道各卡 4 帧；10 block 时单路之外每路只出 3 帧。VENC 以 2 通道为一组，同组不能混 H.26x 与 JPEG（代码在 com_cfg_parse.c 里校验）。role-driven [multiGrideDisplay] 同组也可跑 2 路 IVPS（1 硬件链主码流 + 1 软件取帧 tile）",
+  },
+};
+
+const FUNCS = [
+  ["venc","venc 视频编码（RTSP / 落盘）"],
+  ["skel","skel 骨骼 / 车辆检测"],
+  ["ives","ives 运动检测"],
+  ["user","user 用户自定义算法"],
+  ["stitch","stitch 拼接画布源"],
+];
+const CODECS = [["h265","h265 · 同画质码率更低"],["h264","h264 · 兼容性最好"],["jpeg","jpeg · MJPEG 多帧流"]];
+const RC_MODES = [
+  ["1","1 CBR · 固定码率（网络传输推荐）"],
+  ["2","2 VBR · 可变码率，画质优先"],
+  ["3","3 AVBR · 平均码率，折中"],
+  ["5","5 CVBR · 受限可变码率"],
+  ["6","6 FIXQP · 固定画质（调试用）"],
+];
+const LINK_MODES = [["lowmem","lowmem · 硬件直连，省内存带宽"],["offline","offline · 软件按帧取，兼容性优先"]];
+const SCL_TYPES = [["bilinear","bilinear · 双线性，通用"],["phase","phase · 多相位，缩小更清晰但更耗资源"]];
+
+/* ============================ sensor 字段 ============================ */
+/* [分组, ini 键, 标签, 默认值, 一句话说明] */
+const SENSOR_FIELDS = [
+  ["identity","sdrSensorTuningBinName","SDR tuning bin","null.bin","SDR 模式的画质参数文件，放在全局 tuning_bin_path 下"],
+  ["identity","hdrSensorTuningBinName","HDR tuning bin","null.bin","HDR 模式的画质参数文件；非 HDR 模组可留 null.bin"],
+  ["identity","nSensorObjName","sensor obj 符号","gSnsxxxxObj","sensor 驱动库导出的全局对象名，.so 里必须能找到"],
+  ["identity","nSensorLibName","sensor .so 库名","libsns_xxxx.so","sensor 驱动库文件名，板端 sns_drv_path 下必须有"],
+  ["identity","sdrSettingIndex","sdrSettingIndex",0,"选库里的第几组 SDR 配置，一般 0"],
+  ["identity","hdrSettingIndex","hdrSettingIndex",0,"选库里的第几组 HDR 配置，一般 0"],
+  ["identity","eMasterSlaveSel","eMasterSlaveSel",0,"0=主模式（sensor 自己出时钟）；1=从模式（跟随外部同步信号，多摄同步时用）"],
+  ["bus","nBusType","nBusType (0 I2C / 1 SPI)",0,"用哪种总线配置 sensor 寄存器：0=I2C，1=SPI"],
+  ["bus","nDevNode","nDevNode (I2C 总线号，-1 用板级默认)",1,"sensor 挂在第几条 I2C 总线；-1=用板级默认"],
+  ["bus","nResetGpio","nResetGpio (复位脚，-1 用板级默认)",-1,"sensor 复位脚 GPIO 号；-1=用板级默认"],
+  ["bus","nI2cAddr","nI2cAddr",0,"sensor 的 I2C 从地址；0=按驱动默认"],
+  ["bus","nImgVc","nImgVc",0,"MIPI 虚拟通道号，多摄共用一条 CSI 时靠它区分"],
+  ["clock","nSnsClkIdx","nSnsClkIdx (MCLK 源)",0,"给 sensor 供 MCLK 的时钟源编号，按板级时钟树填"],
+  ["clock","eSnsClkRate","eSnsClkRate (Hz)",24000000,"MCLK 频率，常见 24MHz / 27MHz"],
+  ["vin","nRxDev","nRxDev",0,"MIPI 接收端设备编号，按板级接线填"],
+  ["vin","nDevId","nDevId",0,"sensor 设备编号，按板级接线填"],
+  ["vin","nPipeId","nPipeId",0,"绑定的 VIN pipe 编号；VIN GrpId 由它推导，多摄时每条要不同"],
+  ["mipi","eInputMode","eInputMode (0 MIPI)",0,"输入接口类型，0=MIPI"],
+  ["mipi","ePhyMode","ePhyMode (0 DPHY / 1 CPHY)",0,"MIPI 物理层类型：0=DPHY，1=CPHY"],
+  ["mipi","eLaneNum","eLaneNum (2/4)",4,"数据 lane 数，常见 2 或 4"],
+  ["mipi","sdrDataRate","sdrDataRate (Mbps/lane)",720,"SDR 模式每 lane 速率，按 sensor 输出配置填"],
+  ["mipi","hdrDataRate","hdrDataRate (Mbps/lane)",720,"HDR 模式每 lane 速率，按 sensor 输出配置填"],
+  ["mipi","nDataLaneMap0","nDataLaneMap0",0,"lane 映射：第 0 条数据 lane 接到哪根 MIPI 线，按硬件走线填"],
+  ["mipi","nDataLaneMap1","nDataLaneMap1",1,"同上，第 1 条数据 lane"],
+  ["mipi","nDataLaneMap2","nDataLaneMap2",3,"同上，第 2 条数据 lane"],
+  ["mipi","nDataLaneMap3","nDataLaneMap3",4,"同上，第 3 条数据 lane"],
+  ["mipi","nClkLane0","nClkLane0",2,"时钟 lane 编号"],
+  ["mipi","nClkLane1","nClkLane1",5,"HDR 双通道时第二条时钟 lane 编号"],
+  ["mipi","nDataLaneMap4","nDataLaneMap4（8-lane 才填，留空=不写）","","8-lane 模组才需要；留空则不写进 ini"],
+  ["mipi","nDataLaneMap5","nDataLaneMap5（8-lane 才填，留空=不写）","","8-lane 模组才需要；留空则不写进 ini"],
+  ["mipi","nDataLaneMap6","nDataLaneMap6（8-lane 才填，留空=不写）","","8-lane 模组才需要；留空则不写进 ini"],
+  ["mipi","nDataLaneMap7","nDataLaneMap7（8-lane 才填，留空=不写）","","8-lane 模组才需要；留空则不写进 ini"],
+  ["mipi","nLineNum","nLineNum（LVDS line 数，留空=不写）","","LVDS/并口模组一行像素数；MIPI 模组留空"],
+  ["image","nWidth","nWidth 输出宽",1920,"sensor 实际输出的图像宽度"],
+  ["image","nHeight","nHeight 输出高",1080,"sensor 实际输出的图像高度"],
+  ["image","eSnsMode","eSnsMode (1 SDR / 2 HDR)",1,"1=普通单曝光（SDR），2=HDR 多帧合成"],
+  ["image","eRawType","eRawType (8/10/12/14/16)",10,"RAW 数据位宽"],
+  ["image","bAiIspEnable","bAiIspEnable (AI-ISP)",0,"启用 AI-ISP 画质增强，需要对应 tuning bin 支持"],
+  ["image","bLdcEnable","bLdcEnable (GDC/LDC)",0,"启用镜头畸变校正，需要标定参数"],
+];
+const GROUPS = { identity:"Sensor identity（身份 / tuning bin）", bus:"I2C 总线接线", clock:"MCLK 时钟", vin:"VIN 设备映射", mipi:"MIPI 物理层", image:"图像 / 模式 / 使能" };
+/* 这些键 SDK 缺省是 -1/0（表示用 sensor 模板值），只有导入的 ini 里出现过才回写，
+ * 否则会把 4-lane / 非 LVDS 模组的 lane 表改写成固定值。 */
+const OPTIONAL_SENSOR_KEYS = ["nDataLaneMap4","nDataLaneMap5","nDataLaneMap6","nDataLaneMap7","nLineNum"];
+const DEFAULT_SENSOR = Object.fromEntries(SENSOR_FIELDS.map(f => [f[1], f[3]]));
+
+/* ============================ 状态 ============================ */
+let currentSensors = 2;
+let paths = [];          // 每个元素是 path 字段对象的数组（见 newPath）
+let lastImportName = ""; // 最近一次导入的文件名，仅用于状态条展示
+let importHadNoPaths = false; // 导入的 ini 里没有 [pathN] 节（legacy 配置），用于提示拓扑为空
+const $ = id => document.getElementById(id);
+const plat = () => PLATFORMS[$("platform").value];
+
+function newPath(func, sensor) {
+  return {
+    enable:1, sensor:sensor|0, ivpsGrp:0, ivpsChn:0, func:func||"venc",
+    width:1920, height:1080, fps:30,
+    link:1, linkMode:"offline", osd:1, fbc:1, rtsp:1, record:0,
+    vencChn:0, codec:"h265", rc:1, bitrate:4096, gop:30, qfactor:90,
+    vgp:0, inplace:0, cascade:0, sclType:"bilinear",
+    crop:0, cropX:0, cropY:0, cropW:0, cropH:0,
+  };
+}
+
+/* ============================ 能力 chip ============================ */
+function renderCaps() {
+  const p = plat();
+  const rows = [];
+  rows.push(["on", `≤ ${p.maxCamera} 路 camera`]);
+  rows.push(["on", `${p.maxGrp} IVPS grp × ${p.maxChnPerGrp} chn`]);
+  rows.push(["on", `grp 输入 ${p.grpWidth}×${p.grpHeight}`]);
+  const w = p.chnMaxW.slice(0,p.maxChnPerGrp).map((x,i)=>`chn${i}=${x}`).join(" ");
+  rows.push(["on", `逐 chn 最大宽 ${w}`]);
+  if (p.pathPoolFromSensor) rows.push(["warn", "放大输出（> sensor 几何）会由 media_cfg 自动增加按输出几何分配的公共 VB 池（6 块/path，未压缩），无需 fbc；但大输出或多条放大 path 会显著增加 CMM 占用，上板前先估算"]);
+  rows.push(p.hasSclType ? ["on", `多相位 sclType 支持 chn ${phaseList(p)}`] : ["off", "无 eSclType（相位插值不可用）"]);
+  rows.push(p.hasCascade ? ["on", "支持 cascade 级联"] : ["off", "无 cascade"]);
+  rows.push(p.hasSkel ? ["on", `SKEL ≤ ${p.maxSkelPath} 路`] : ["off", "无 SKEL 组件"]);
+  rows.push(p.hasIves ? ["on", `IVES ≤ ${p.maxIvesPath} 路`] : ["off", "无 IVES 组件"]);
+  rows.push(p.lowmemLink ? ["on", "支持低内存 HSK 链接 (lowmem)"] : ["warn", "无低内存链接（linkMode 需 offline）"]);
+  rows.push(["on", `编码 ${p.codecs.map(c=>c==="jpeg"?"jpeg(MJPEG)":c).join("/")}`]);
+  rows.push(p.fbcAllowed ? ["on", `IVPS FBC 可用（lossy 等级 ${p.fbcLevel}，path fbc=1 已验证）`] : ["warn", `FBC 必须关（path fbc=0）：实测 fbc=1 断 IVPS→VENC 链路，VENC 0 帧`]);
+  if (p.fbcAllowed) rows.push(p.jpegFbc ? ["on", "JPEG/MJPEG 可吃 FBC 输入（jpeg 路径 fbc 可 1，已在 AX615/AX637 验证）"] : ["warn", "JPEG/MJPEG 不吃 FBC 输入：jpeg 路径 fbc 会被强制 0"]);
+  $("caps").innerHTML = rows.map(([c,t]) => `<span class="chip ${c}">${t}</span>`).join("");
+}
+function phaseList(p) {
+  const arr = [];
+  for (let i=0;i<8;i++) if (p.phaseChnMask & (1<<i)) arr.push(i);
+  return arr.join("/");
+}
+
+/* ============================ sensor 渲染 ============================ */
+function renderSensorPanels() {
+  const n = parseInt($("sensor_num").value, 10) || 1;
+  const cap = plat().maxCamera;
+  const n2 = Math.min(n, cap);
+  $("sensor_num").value = n2;
+  currentSensors = n2;
+  const wrap = $("sensors");
+  wrap.innerHTML = "";
+  for (let i=0;i<n2;i++) {
+    const det = document.createElement("details");
+    det.className="sensor"; det.open=(i===0);
+    const sum=document.createElement("summary"); sum.textContent=`sensor${i}`;
+    det.appendChild(sum);
+    const body=document.createElement("div"); body.className="body";
+    /* 接线细节（库名 / I2C / MCLK / MIPI lane）默认折叠，只留分辨率等常用项 */
+    const adv=document.createElement("details"); adv.className="advanced"; adv.style.marginTop="4px";
+    const asum=document.createElement("summary"); asum.textContent="扩展：硬件接线参数（库名 / I2C / MCLK / MIPI lane / VIN 映射）";
+    adv.appendChild(asum);
+    const advBody=document.createElement("div"); advBody.className="body"; adv.appendChild(advBody);
+    let lastGroup="", fs;
+    for (const [group,key,label,def,help] of SENSOR_FIELDS) {
+      const host = (group==="image") ? body : advBody;
+      if (group!==lastGroup) {
+        fs=document.createElement("fieldset");
+        const lg=document.createElement("legend"); lg.textContent=GROUPS[group]; fs.appendChild(lg);
+        host.appendChild(fs); lastGroup=group;
+      }
+      const lab=document.createElement("label"); lab.className="field";
+      const sp=document.createElement("span"); sp.textContent=label;
+      const inp=document.createElement("input"); inp.id=`s${i}_${key}`; inp.value=def;
+      inp.addEventListener("input", ()=>checkAndGen());
+      lab.appendChild(sp);
+      if (help) { const h=document.createElement("small"); h.className="fhint"; h.textContent=help; lab.appendChild(h); }
+      lab.appendChild(inp);
+      fs.appendChild(lab);
+    }
+    body.appendChild(adv);
+    det.appendChild(body); wrap.appendChild(det);
+  }
+}
+function setSensorValues(sensors) {
+  for (let i=0;i<currentSensors;i++) {
+    const vals={...DEFAULT_SENSOR, ...(sensors[i]||{})};
+    for (const [key,v] of Object.entries(vals)) {
+      const el=$("s"+i+"_"+key); if (el) el.value=v;
+    }
+  }
+}
+function readSensor(i) {
+  const o={};
+  for (const [,key] of SENSOR_FIELDS) { const el=$("s"+i+"_"+key); o[key]=el?el.value:""; }
+  return o;
+}
+function copySensor0() {
+  if (currentSensors<2) return;
+  const src=readSensor(0);
+  for (let i=1;i<currentSensors;i++) for (const [k,v] of Object.entries(src)) { const el=$("s"+i+"_"+k); if(el) el.value=v; }
+}
+
+/* ============================ path 渲染 ============================ */
+function renderPaths() {
+  const wrap=$("paths"); wrap.innerHTML="";
+  paths.forEach((p,idx)=>{
+    const det=document.createElement("details"); det.className="pathcard"; det.id=`pathcard${idx}`;
+    det.open=true;   // 选项默认全部展开，导入/随机生成后可直接逐条看到并修改
+    const sum=document.createElement("summary");
+    const tag=document.createElement("span"); tag.className="tag"; tag.textContent=`path${idx}`;
+    const meta=document.createElement("span"); meta.className="meta";
+    meta.textContent=`${p.func} · sensor${p.sensor} · grp${p.ivpsGrp}/chn${p.ivpsChn} · ${p.width}×${p.height}@${p.fps}`;
+    sum.appendChild(tag); sum.appendChild(meta);
+    const del=document.createElement("button"); del.textContent="删除"; del.className="danger";
+    del.style.cssText="float:right;padding:2px 8px;font-size:12px;";
+    del.onclick=e=>{e.preventDefault(); paths.splice(idx,1); renderPaths(); checkAndGen();};
+    sum.appendChild(del);
+    det.appendChild(sum);
+    const body=document.createElement("div"); body.className="body";
+    body.appendChild(pathFieldset(idx));
+    const detail=document.createElement("div"); detail.className="pdetail"; detail.id=`p${idx}_detail`;
+    body.appendChild(detail);
+    det.appendChild(body); wrap.appendChild(det);
+  });
+  $("path_count").textContent=paths.length;
+}
+
+function fset(label){
+  const fs=document.createElement("fieldset");
+  const lg=document.createElement("legend"); lg.textContent=label; fs.appendChild(lg);
+  return fs;
+}
+function fld(label, id, val, type, help){
+  const lab=document.createElement("label"); lab.className="field";
+  const sp=document.createElement("span"); sp.textContent=label;
+  const inp=document.createElement("input"); inp.id=id;
+  inp.type=type||"text"; inp.value=val;
+  if (inp.type==="checkbox") inp.checked=(val==1||val===true);
+  lab.appendChild(sp);
+  if (help){ const h=document.createElement("small"); h.className="fhint"; h.textContent=help; lab.appendChild(h); }
+  lab.appendChild(inp);
+  return {lab, inp};
+}
+function fsel(label, id, val, opts, help){
+  const lab=document.createElement("label"); lab.className="field";
+  const sp=document.createElement("span"); sp.textContent=label;
+  const sel=document.createElement("select"); sel.id=id;
+  for (const [v,t] of opts){ const o=document.createElement("option"); o.value=v; o.textContent=t; if(String(v)===String(val)) o.selected=true; sel.appendChild(o); }
+  sel.value=String(val);
+  lab.appendChild(sp);
+  if (help){ const h=document.createElement("small"); h.className="fhint"; h.textContent=help; lab.appendChild(h); }
+  lab.appendChild(sel);
+  return {lab, sel};
+}
+
+function pathFieldset(idx) {
+  const p=paths[idx];
+  const fs=fset(`path${idx} 参数`);
+  const grid=document.createElement("div"); grid.className="grid";
+
+  const mks=(label,id,val,opts,help)=>{ const {lab}=fsel(label,id,val,opts,help); grid.appendChild(lab); };
+  const mk=(label,id,val,type,help)=>{ const {lab}=fld(label,id,val,type,help); grid.appendChild(lab); };
+
+  mks("用途 func（这路输出给谁用）", `p${idx}_func`, p.func, FUNCS,
+      "决定这路输出交给谁：视频编码 / 算法 / 拼接");
+  mk("来自哪个摄像头（sensor 索引）", `p${idx}_sensor`, p.sensor, "number",
+     "这路画面来自第几个摄像头（对应 [sensorN] 的编号）");
+  mk("输出宽度 width", `p${idx}_width`, p.width, "number", "期望输出的画面宽度");
+  mk("输出高度 height", `p${idx}_height`, p.height, "number", "期望输出的画面高度；可小于 sensor 原生分辨率做缩小");
+  mk("帧率 fps", `p${idx}_fps`, p.fps, "number", "这路每秒输出多少帧，不能超过 sensor 帧率");
+  mk("OSD 叠加", `p${idx}_osd`, p.osd, "checkbox",
+     "开：这路画面上叠加 OSD 信息，视频路通常都要开；会多占一份 filter 资源，AX615 组内不够时工具会自动关");
+
+  fs.appendChild(grid);
+
+  // 扩展项：编码器 / IVPS 通道 / 链路 / 缩放 / 叠加，默认折叠
+  const adv=document.createElement("details"); adv.className="advanced"; adv.style.marginTop="10px";
+  const asum=document.createElement("summary"); asum.textContent="扩展：编码器 / IVPS 通道 / 链路 / crop（不懂就保持默认）";
+  adv.appendChild(asum);
+  const abody=document.createElement("div"); abody.className="body";
+  { const tip=document.createElement("p"); tip.className="hint";
+    tip.textContent="下面这些是硬件细节，由工具自动分配；只有要调优或复现问题时才需要手工改。";
+    abody.appendChild(tip); }
+
+  const chgr=document.createElement("div"); chgr.className="grid";
+  const cmk=(label,id,val,type,help)=>{ const {lab}=fld(label,id,val,type,help); chgr.appendChild(lab); };
+  cmk("画面分组 ivpsGrp（通常自动）", `p${idx}_ivpsGrp`, p.ivpsGrp, "number",
+      "画面处理分组号。同一颗摄像头通常放在同一个 grp，后加的 path 会自动排");
+  cmk("组内通道 ivpsChn（通常自动）", `p${idx}_ivpsChn`, p.ivpsChn, "number",
+      "组内第几路输出。每个 grp 的 chn 必须从 0 连续，自动分配即可");
+  cmk("编码通道 vencChn（通常自动）", `p${idx}_vencChn`, p.vencChn, "number",
+      "用编码器的哪个通道。H.26x 和 JPEG 不能共用一对通道，工具会自动挑空闲的");
+  abody.appendChild(chgr);
+
+  // venc 专属字段
+  const venc=document.createElement("div"); venc.className="func-venc"+(p.func==="venc"?" show":"");
+  const vgrid=document.createElement("div"); vgrid.className="grid";
+  const vmks=(label,id,val,opts,help)=>{ const {lab}=fsel(label,id,val,opts,help); vgrid.appendChild(lab); };
+  const vmk=(label,id,val,type,help)=>{ const {lab}=fld(label,id,val,type,help); vgrid.appendChild(lab); };
+  vmks("编码格式 codec", `p${idx}_codec`, p.codec, CODECS,
+       "H.265 同画质更省码率；H.264 兼容性最好；JPEG 用于抓拍");
+  vmks("码率控制 rc", `p${idx}_rc`, p.rc, RC_MODES,
+       "CBR 码率恒定最稳；VBR 画质优先；FIXQP 只用于调试");
+  vmk("bitrate (Kbps)", `p${idx}_bitrate`, p.bitrate, "number",
+      "编码目标码率。1080p30 常用 2000~4000");
+  vmk("gop", `p${idx}_gop`, p.gop, "number",
+      "每隔多少帧插一个关键帧。越小越容易起播，但码率更高");
+  vmk("qfactor（仅单帧 JPEG 快照；[pathN] 内 codec=jpeg 走 MJPEG 码控，此项不生效）", `p${idx}_qfactor`, p.qfactor, "number",
+      "JPEG 快照的画质档位；MJPEG 流由码率控制接管，这里不生效");
+  vmk("rtsp 发布", `p${idx}_rtsp`, p.rtsp, "checkbox",
+      "打开后这路会出现在 RTSP 服务里，可以用播放器拉流");
+  vmk("record 落盘", `p${idx}_record`, p.record, "checkbox",
+      "打开后这路会写入录像文件");
+  venc.appendChild(vgrid);
+  abody.appendChild(venc);
+
+  // 高级：链路 / 缩放 / 叠加
+  const linkGrid=document.createElement("div"); linkGrid.className="grid";
+  const amk=(label,id,val,type,help)=>{ const {lab}=fld(label,id,val,type,help); linkGrid.appendChild(lab); };
+  const amks=(label,id,val,opts,help)=>{ const {lab}=fsel(label,id,val,opts,help); linkGrid.appendChild(lab); };
+  amk("link 硬件直连到编码器", `p${idx}_link`, p.link, "checkbox",
+      "开：画面用硬件链路直接送编码器，省内存带宽。关：走软件按帧搬运，只有排障时才关");
+  amks("链接方式 linkMode", `p${idx}_linkMode`, p.linkMode, LINK_MODES,
+       "lowmem 省内存，是默认；offline 更兼容，平台不支持低内存链接时会自动用");
+  amks("sclType 缩放插值", `p${idx}_sclType`, p.sclType, SCL_TYPES,
+       "画面缩放时用哪种算法。phase 缩小时更清晰，但更耗硬件");
+  amk("fbc 帧缓冲压缩", `p${idx}_fbc`, p.fbc, "checkbox",
+      "开：帧在内存里压缩存放，省带宽。平台不支持时会自动关（JPEG 在 AX650 强制关）");
+  amk("VGP 引擎处理 vgp", `p${idx}_vgp`, p.vgp, "checkbox",
+      "开：这路交给 VGP 做几何/增强处理，而不是普通缩放器。只有需要变形校正时才开");
+  amk("原地输出 inplace", `p${idx}_inplace`, p.inplace, "checkbox",
+      "开：VGP 直接画在上一级通道的缓冲里，省一份拷贝。只在 vgp=1 时有意义；下游还要用原始帧时不要开");
+  amk("接上一通道 cascade", `p${idx}_cascade`, p.cascade, "checkbox",
+      "开：这路接在上一条 path 的输出上继续处理，省一次采集。chn0 不能开");
+  amk("局部裁剪 crop", `p${idx}_crop`, p.crop, "checkbox",
+      "开：只输出画面中的一块区域（下面四个值生效），画面比例不变地取局部");
+  amk("cropX", `p${idx}_cropX`, p.cropX, "number", "裁剪区域左上角 X（相对 sensor 原图，单位像素）");
+  amk("cropY", `p${idx}_cropY`, p.cropY, "number", "裁剪区域左上角 Y（相对 sensor 原图，单位像素）");
+  amk("cropW", `p${idx}_cropW`, p.cropW, "number", "裁剪区域宽度");
+  amk("cropH", `p${idx}_cropH`, p.cropH, "number", "裁剪区域高度");
+  abody.appendChild(linkGrid);
+
+  adv.appendChild(abody);
+  fs.appendChild(adv);
+
+  // func 变化时刷新字段显示
+  // 注意：此时 fs 还没挂进文档，必须在本子树里查，document.getElementById 查不到
+  const funcSel=fs.querySelector(`[id="p${idx}_func"]`);
+  if (funcSel) funcSel.addEventListener("change",()=>{
+    const f=funcSel.value;
+    const vencDiv=fs.querySelector(".func-venc");
+    if (vencDiv) vencDiv.classList.toggle("show", f==="venc");
+    if (f==="venc") fixVencChnOnFuncChange(idx);
+  });
+  // 任何字段改动都刷新校验、path 详情与生成结果
+  fs.addEventListener("input", checkAndGen);
+  fs.addEventListener("change", checkAndGen);
+
+  return fs;
+}
+
+/* ============================ 读取 path ============================ */
+function readPath(idx) {
+  const p={...paths[idx]};
+  const g=(id,def)=>{ const el=$(id); return el?el.value:def; };
+  const ck=(id)=>{ const el=$(id); return el?el.checked:false; };
+  p.func=g(`p${idx}_func`, p.func);
+  p.sensor=parseInt(g(`p${idx}_sensor`,p.sensor),10)||0;
+  p.ivpsGrp=parseInt(g(`p${idx}_ivpsGrp`,p.ivpsGrp),10)||0;
+  p.ivpsChn=parseInt(g(`p${idx}_ivpsChn`,p.ivpsChn),10)||0;
+  p.width=parseInt(g(`p${idx}_width`,p.width),10)||0;
+  p.height=parseInt(g(`p${idx}_height`,p.height),10)||0;
+  p.fps=parseInt(g(`p${idx}_fps`,p.fps),10)||0;
+  p.codec=g(`p${idx}_codec`,p.codec);
+  p.vencChn=parseInt(g(`p${idx}_vencChn`,p.vencChn),10)||0;
+  p.rc=parseInt(g(`p${idx}_rc`,p.rc),10)||1;
+  p.bitrate=parseInt(g(`p${idx}_bitrate`,p.bitrate),10)||0;
+  p.gop=parseInt(g(`p${idx}_gop`,p.gop),10)||0;
+  p.qfactor=parseInt(g(`p${idx}_qfactor`,p.qfactor),10)||0;
+  p.rtsp=ck(`p${idx}_rtsp`);
+  p.record=ck(`p${idx}_record`);
+  p.link=ck(`p${idx}_link`);
+  p.linkMode=g(`p${idx}_linkMode`,p.linkMode);
+  p.sclType=g(`p${idx}_sclType`,p.sclType);
+  p.osd=ck(`p${idx}_osd`);
+  p.fbc=ck(`p${idx}_fbc`);
+  p.vgp=ck(`p${idx}_vgp`);
+  p.inplace=ck(`p${idx}_inplace`);
+  p.cascade=ck(`p${idx}_cascade`);
+  p.crop=ck(`p${idx}_crop`);
+  p.cropX=parseInt(g(`p${idx}_cropX`,p.cropX),10)||0;
+  p.cropY=parseInt(g(`p${idx}_cropY`,p.cropY),10)||0;
+  p.cropW=parseInt(g(`p${idx}_cropW`,p.cropW),10)||0;
+  p.cropH=parseInt(g(`p${idx}_cropH`,p.cropH),10)||0;
+  paths[idx]=p;
+  return p;
+}
+function readAllPaths() {
+  for (let i=0;i<paths.length;i++) readPath(i);
+}
+
+/* ============================ 校验 ============================ */
+function collectIssues(p) {
+  const issues=[]; // {level, text}
+  const add=(level,text)=>issues.push({level,text});
+
+  // sensor 数量
+  if (currentSensors > p.maxCamera) add("err",`sensor_num=${currentSensors} 超过 ${p.name} 上限 ${p.maxCamera}`);
+  // com_cfg_paths_finalize：路径总数 1..APP_MAX_PATH_NUM(16)
+  if (paths.length > 16) add("err",`启用 ${paths.length} 条 path，超过 APP_MAX_PATH_NUM=16（com_cfg 只扫描 path0..path15，加载直接失败）`);
+
+  // 逐 path
+  const grps={};       // grp -> chn set
+  const grpSensors={}; // grp -> sensor set（media_cfg 每个 grp 只取第一条 path 的 sensor）
+  const grpChnSeen={}; // "grp:chn" -> path index（重复检测）
+  const funcCount={};
+  const vencChns={};
+  paths.forEach((pt,i)=>{
+    const tag=`path${i}`;
+    if (pt.sensor<0 || pt.sensor>=currentSensors) add("err",`${tag} sensor=${pt.sensor} 越界（0..${currentSensors-1}）`);
+    if (pt.ivpsGrp<0 || pt.ivpsGrp>=p.maxGrp) add("err",`${tag} ivpsGrp=${pt.ivpsGrp} 越界（0..${p.maxGrp-1}）`);
+    if (pt.ivpsChn<0 || pt.ivpsChn>=p.maxChnPerGrp) add("err",`${tag} ivpsChn=${pt.ivpsChn} 越界（0..${p.maxChnPerGrp-1}）`);
+    if (pt.width > (p.chnMaxW[pt.ivpsChn]||0)) add("err",`${tag} width=${pt.width} 超过 chn${pt.ivpsChn} 最大 ${p.chnMaxW[pt.ivpsChn]}（${p.name}）`);
+    if (pt.width<=0 || pt.height<=0 || pt.fps<=0) add("err",`${tag} 几何/帧率无效：${pt.width}×${pt.height}@${pt.fps}`);
+    if (pt.height > p.grpHeight) add("err",`${tag} height=${pt.height} 超过 grp 最大高 ${p.grpHeight}（com_cfg 拒绝）`);
+    // 仅 chn0 可放大（com_cfg_paths_finalize 直接拒绝）；cascade 时源是上一通道输出
+    if (pt.ivpsChn!==0) {
+      const prev=paths.find(o=>o.ivpsGrp===pt.ivpsGrp && o.ivpsChn===pt.ivpsChn-1);
+      const srcW=pt.cascade&&prev?prev.width:p.grpWidth;
+      const srcH=pt.cascade&&prev?prev.height:p.grpHeight;
+      if (pt.width>srcW || pt.height>srcH) add("err",`${tag} 非 chn0 输出 ${pt.width}×${pt.height} 超过${pt.cascade?"上一通道":" grp 输入"} ${srcW}×${srcH}（com_cfg 拒绝：仅 chn0 可放大）`);
+    }
+    // grp/chn 组合不能重复（com_cfg 拒绝）
+    const gk=`${pt.ivpsGrp}:${pt.ivpsChn}`;
+    if (grpChnSeen[gk]!==undefined) add("err",`${tag} 与 path${grpChnSeen[gk]} 重复占用 grp${pt.ivpsGrp}/chn${pt.ivpsChn}`);
+    else grpChnSeen[gk]=i;
+
+    // func 可用性
+    const f=pt.func;
+    funcCount[f]=(funcCount[f]||0)+1;
+    if (f==="skel" && !p.hasSkel) add("err",`${tag} func=skel 但 ${p.name} 无 SKEL 组件`);
+    if (f==="ives" && !p.hasIves) add("err",`${tag} func=ives 但 ${p.name} 无 IVES 组件`);
+    if (f==="skel" && p.hasSkel && funcCount[f]>p.maxSkelPath) add("err",`${tag} SKEL 路径数 ${funcCount[f]} 超过 ${p.maxSkelPath}`);
+    if (f==="ives" && p.hasIves && funcCount[f]>p.maxIvesPath) add("err",`${tag} IVES 路径数 ${funcCount[f]} 超过 ${p.maxIvesPath}`);
+
+    // phase / cascade / lowmem
+    if (pt.sclType==="phase") {
+      if (!p.hasSclType) add("err",`${tag} sclType=phase 但 ${p.name} 无 eSclType 字段（com_cfg 拒绝）`);
+      else if (!(p.phaseChnMask & (1<<pt.ivpsChn))) add("err",`${tag} sclType=phase 但 chn${pt.ivpsChn} 多相位不可用（${p.phaseChnMask?"仅 chn "+phaseList(p):"该平台无多相位通道"}，com_cfg 拒绝）`);
+    }
+    if (pt.cascade && !p.hasCascade) add("warn",`${tag} cascade=1 但 ${p.name} 无 cascade 支持（忽略）`);
+    if (pt.cascade && pt.ivpsChn>0 && !paths.some(o=>o.ivpsGrp===pt.ivpsGrp && o.ivpsChn===pt.ivpsChn-1)) {
+      add("err",`${tag} cascade=1 但 grp${pt.ivpsGrp} chn${pt.ivpsChn-1} 未启用（com_cfg 拒绝）`);
+    }
+    if (pt.link && pt.linkMode==="lowmem" && !p.lowmemLink) add("warn",`${tag} linkMode=lowmem 但 ${p.name} 无低内存链接（link=1 时才会生效，建议 offline）`);
+    if (pt.fbc && !p.fbcAllowed) add("err",`${tag} fbc=1 但 ${p.name} 实测会断 IVPS→VENC 链路（VENC 0 帧），必须 fbc=0`);
+    if (pt.inplace && pt.fbc) add("warn",`${tag} inplace=1 与 fbc=1 不能共存（写回源帧），media_cfg 会把 fbc 强制为 0`);
+    // crop：只有 chn0，X/Y/W/H 2 像素对齐且落在 sensor 内
+    if (pt.crop) {
+      const sns=readSensor(pt.sensor)||{};
+      const sw=parseInt(sns.nWidth,10)||0, sh=parseInt(sns.nHeight,10)||0;
+      if (pt.ivpsChn!==0) add("err",`${tag} crop 只在 chn0 支持（com_cfg 拒绝）`);
+      if (!pt.cropW || !pt.cropH) add("err",`${tag} cropW/cropH 不能为 0`);
+      if ((pt.cropX|pt.cropY|pt.cropW|pt.cropH)&1) add("err",`${tag} crop 坐标需 2 像素对齐：${pt.cropX},${pt.cropY},${pt.cropW},${pt.cropH}`);
+      if (sw && (pt.cropX+pt.cropW>sw || pt.cropY+pt.cropH>sh)) add("err",`${tag} crop 超出 sensor ${sw}×${sh}`);
+    }
+    // JPEG/MJPEG 编码器是否吃 FBC 压缩输入：AX650 不吃（GetStream 超时），media_cfg 会强制 fbc=0
+    if (f==="venc" && pt.codec==="jpeg" && p.jpegFbc===false && pt.fbc) {
+      add("info",`${tag} codec=jpeg 但 ${p.name} 的 MJPEG 编码器不接受 FBC 输入，运行时会自动把 fbc 置 0（生成的 ini 建议直接写 0）`);
+    }
+
+    // codec 支持（AX637 无 H265）
+    if (f==="venc" && p.codecs && !p.codecs.includes(pt.codec)) add("err",`${tag} codec=${pt.codec} 但 ${p.name} 不支持（支持 ${p.codecs.join("/")}）`);
+    if (f==="venc") {
+      if (pt.codec!=="jpeg" && !pt.bitrate) add("err",`${tag} H.26x 的 bitrate 不能为 0（com_cfg 拒绝）`);
+      if (pt.codec==="jpeg" && (pt.qfactor<1 || pt.qfactor>99)) add("err",`${tag} qfactor=${pt.qfactor} 超出 1..99（com_cfg 拒绝）`);
+      if (pt.vencChn<0 || pt.vencChn>=25) add("err",`${tag} vencChn=${pt.vencChn} 越界（0..24，APP_VENC_CHN_NUM=25）`);
+      // com_rtsp_init：会话号直接用 vencChn，>= RTSP_MAX_CHN_NUM(16) 时整个 RTSP 初始化失败。
+      // data-driven 下 media_cfg_uvc_init 默认 u32RtspChnCnt=可流化通道数，[pathN] 的 rtsp 键没有消费者，
+      // 所以所有编码通道（H.26x/MJPEG）都会进 RTSP，与 rtsp=0 无关。
+      if (pt.vencChn>=16) add("err",`${tag} vencChn=${pt.vencChn} ≥ RTSP_MAX_CHN_NUM(16)：所有编码通道都会进 RTSP（rtsp 键暂不生效），com_rtsp_init 直接失败`);
+    }
+
+    // grp/chn 连续性
+    (grps[pt.ivpsGrp]=grps[pt.ivpsGrp]||new Set()).add(pt.ivpsChn);
+    (grpSensors[pt.ivpsGrp]=grpSensors[pt.ivpsGrp]||new Set()).add(pt.sensor);
+
+    // venc 通道
+    if (f==="venc") {
+      vencChns[pt.vencChn]=(vencChns[pt.vencChn]||0)+1;
+    }
+  });
+
+  // 每 grp chn 需从 0 连续（SDK 管线要求，com_cfg 直接拒绝）
+  for (const [g,set] of Object.entries(grps)) {
+    const arr=[...set].sort((a,b)=>a-b);
+    if (arr[0]!==0) add("err",`grp${g} 的 chn 未从 0 开始（${arr.join(",")}，com_cfg 拒绝）`);
+    for (let i=0;i<arr.length;i++) if (arr[i]!==i) { add("err",`grp${g} 的 chn 不连续，缺少 chn${i}（com_cfg 拒绝）`); break; }
+  }
+
+  // media_cfg_ivps_init_paths / media_cfg_link_init_paths：每个 grp 的 VIN 源取该 grp 第一条 path 的 sensor，
+  // 同 grp 内 sensor 不一致时其余 path 的 sensor 被静默忽略（帧仍来自第一条 path 的 sensor）。
+  for (const [g,set] of Object.entries(grpSensors)) {
+    if (set.size>1) add("warn",`grp${g} 内 path 使用不同 sensor（${[...set].join("/")}）：media_cfg 只取第一条 path 的 sensor 作为该 grp 的 VIN 源，其余被忽略`);
+  }
+
+  // 每组 filter 实例数（AX615 ≤5）：GDC(1) + 每通道 SCL + 非 chn0 的 VGP
+  if (p.maxFiltersPerGrp) {
+    for (const [g,set] of Object.entries(grps)) {
+      const vgp = paths.filter(pt=>String(pt.ivpsGrp)===g && pt.ivpsChn!==0 && (pt.osd||pt.vgp||pt.inplace)).length;
+      const total = 1 + set.size + vgp;
+      if (total > p.maxFiltersPerGrp) add("err",`grp${g} filter 实例 ${total} 超过 ${p.name} 每组上限 ${p.maxFiltersPerGrp}（GDC+${set.size}×SCL+${vgp}×VGP），多出的 VGP 通道会 0 帧`);
+    }
+  }
+
+  // media_cfg_path_lowmem：同 grp 同一源引擎只保留一个 HSK 环（VGP/非 VGP 各一个），后一条静默回落 offline；
+  // 非 chn0 带 osd/vgp/inplace 的 VGP 环只接 MJPEG，H.26x 也回落 offline。
+  if (p.lowmemLink) {
+    const isVgp=o=>o.ivpsChn!==0 && !!(o.osd||o.vgp||o.inplace);
+    paths.forEach((pt,i)=>{
+      if (pt.func!=="venc" || !pt.link || pt.linkMode!=="lowmem") return;
+      if (isVgp(pt) && pt.codec!=="jpeg") {
+        add("info",`path${i} linkMode=lowmem 但 chn${pt.ivpsChn} 走 VGP 且 codec=${pt.codec}：VGP 环只接 MJPEG，media_cfg 会回落到 offline`);
+        return;
+      }
+      const prev=paths.slice(0,i).find(o=>o.func==="venc" && o.link && o.linkMode==="lowmem" && o.ivpsGrp===pt.ivpsGrp && isVgp(o)===isVgp(pt));
+      if (prev) add("info",`path${i} 与 path${paths.indexOf(prev)} 同 grp${pt.ivpsGrp} 抢同一个 HSK 环：media_cfg 只给较早的 path，这条回落到 offline`);
+    });
+  }
+
+  // 每组 path 数上限（AX637 已实测同组多路 link=1 可同时出流，上限即硬件通道数）
+  if (p.maxIvsOutChn) {
+    for (const [g,arr] of Object.entries(grps)) {
+      if (arr.length > p.maxIvsOutChn) add("err",`grp${g} 有 ${arr.length} 条 path，超过 ${p.name} 单组上限 ${p.maxIvsOutChn}，请删到 ${p.maxIvsOutChn} 条`);
+    }
+  }
+
+  // 公共 VB 池块原本按 sensor 几何分配（media_cfg_mem_init），IVPS 输出帧必须装进某个池块。
+  // 实测（AX637 IMX273 1440×1080，池块 2328KB）：fbc=0 时 1920×1080 即 OutCnt=0；
+  // fbc=1 时靠压缩落进同一块，1920×1080 / 1920×1440 / 2176×1440 通过、2304×1440 起失败
+  // （旧二进制复测 OutCnt=0/Fail1=281，VENC 报 AX_ERR_VENC_NOT_START；不是 VPP 硬件上限，VPP 文档为 3840×4096、缩放 [1/16,16]）。
+  // 现在 media_cfg_mem_init 会为每条“输出大于 sensor 几何”的 path 自动增加一个未压缩公共池
+  // （每条 path 4+2 block），所以放大不再依赖 fbc；只要留意 CMM 占用即可。
+  if (p.pathPoolFromSensor) {
+    paths.forEach((pt,i)=>{
+      if (pt.func!=="venc" && pt.func!=="user") return;
+      const sns = readSensor(pt.sensor);
+      const sw = parseInt(sns.nWidth,10)||0, sh = parseInt(sns.nHeight,10)||0;
+      if (!sw || !sh) return;
+      if (pt.width<=sw && pt.height<=sh) return;
+      const blkKB = (pt.width*pt.height*1.5/1024).toFixed(0); // 单块约 x KB（YUV420 未压缩）
+      if (pt.width*pt.height > 16*sw*sh) {
+        add("err",`path${i} 输出 ${pt.width}×${pt.height} 为 sensor ${sw}×${sh} 的 ${(pt.width*pt.height/(sw*sh)).toFixed(1)} 倍像素，超过 VPP 缩放上限 16×；请降分辨率`);
+      } else if (pt.width*pt.height > 1.5*sw*sh) {
+        add("warn",`path${i} 输出 ${pt.width}×${pt.height} 大于 sensor ${sw}×${sh}：media_cfg 会自动按该几何增加公共 VB 池（约 ${blkKB}KB/块 × 6 块），请确认板端 CMM 足够；fbc 不再是必需项`);
+      } else {
+        add("info",`path${i} 输出 ${pt.width}×${pt.height} 大于 sensor ${sw}×${sh}：已由 media_cfg 自动增加按输出几何分配的公共 VB 池（约 ${blkKB}KB/块 × 6 块），放大不再依赖 fbc`);
+      }
+    });
+  }
+
+  // AX615 源池 LOSSY：fbc=0 输出需落进未压缩 SKEL(720p)/IVES(360p) tap 池，否则 0 帧
+  if (p.vinLossy) {
+    const hasSkelPool = paths.some(pt=>pt.func==="skel");
+    const hasIvesPool = paths.some(pt=>pt.func==="ives");
+    paths.forEach((pt,i)=>{
+      if (pt.func!=="venc" || pt.fbc!==0) return;
+      const fits = (hasSkelPool && pt.width<=1280 && pt.height<=720) ||
+                   (hasIvesPool && pt.width<=640  && pt.height<=360);
+      if (!fits) add("err",`path${i} fbc=0 的 ${pt.width}×${pt.height} 无未压缩池（${p.name} 源池 LOSSY），需 fbc=1 或 ≤720p/360p tap 池`);
+    });
+  }
+
+  // venc 通道冲突（com_cfg 直接拒绝重复 vencChn）
+  for (const [c,n] of Object.entries(vencChns)) if (n>1) add("err",`vencChn=${c} 被 ${n} 条 path 复用（com_cfg 拒绝，vencChn 必须唯一）`);
+
+  // VENC 硬件按 2 通道一组（chn/2），同组不能同时放 H26x 与 JPEG/MJPEG
+  const vencPairs={};
+  paths.forEach((pt,i)=>{
+    if (pt.func!=="venc") return;
+    const k=Math.floor(pt.vencChn/2);
+    (vencPairs[k]=vencPairs[k]||new Set()).add(pt.codec==="jpeg"?"jpeg":"h26x");
+  });
+  for (const [k,set] of Object.entries(vencPairs)) {
+    if (set.size>1) add("err",`VENC 通道组 ${k}（vencChn ${k*2}/${k*2+1}）同时含 H.26x 与 JPEG/MJPEG，硬件不允许，请调整 vencChn`);
+  }
+
+  // codec=jpeg 的提示
+  if (paths.some(pt=>pt.func==="venc" && pt.codec==="jpeg")) {
+    add("info","codec=jpeg 在 [pathN] 下生成 MJPEG 多帧流（RTSP/UVC 均可取），码控由 rc/bitrate 决定；qfactor 只用于 PT_JPEG 单帧快照，此处不生效");
+  }
+
+  // [pathN] 的 rtsp/record 键当前只解析、未接入输出（media_cfg 没有消费者）
+  if (paths.some(pt=>pt.func==="venc")) {
+    add("info","[pathN] 的 rtsp/record 键当前只解析、未接入输出：所有编码通道（H.26x/MJPEG）都会加入 RTSP 会话，vencChn 需 <16");
+  }
+
+  // 无 stitch 时的提示
+  const hasStitchSrc = paths.some(pt=>pt.func==="stitch");
+  if (hasStitchSrc) add("info",`存在 func=stitch path，需配套 [stitchN] 拼接画布（本工具暂未生成，请手动补 [stitchN]）`);
+
+  return issues;
+}
+
+function paintCheck(issues) {
+  const el=$("chk"); if (!el) return;
+  if (!paths.length) { el.innerHTML='<span class="hint">还没有 path：导入一份 ini，或展开上面的「+ 添加 path」菜单加一条。</span>'; return; }
+  const list = issues.slice();
+  if (!list.length) list.push({level:"ok",text:"拓扑校验通过"});
+  el.innerHTML = list.map(it=>`<div class="chk-item ${it.level}">${icon(it.level)} ${it.text}</div>`).join("");
+}
+function check() { paintCheck(collectIssues(plat())); }
+
+/* 判定当前拓扑在 AX650/AX615/AX637 三块板上是否都能跑通（超出任一平台能力即报错）。 */
+function checkAll() {
+  const rows=[];
+  for (const [k,p] of Object.entries(PLATFORMS)) {
+    const issues = collectIssues(p);
+    const errs = issues.filter(it=>it.level==="err");
+    if (errs.length===0) {
+      rows.push(`<div class="chk-item ok">✅ ${p.name}：可跑通（无错误）</div>`);
+    } else {
+      rows.push(`<div class="chk-item err">⛔ ${p.name}：${errs.length} 处错误 — ${errs[0].text}</div>`);
+    }
+  }
+  const el=$("allchk");
+  if (!el) return;
+  if (!paths.length) { el.innerHTML='<span class="hint">还没有 path，暂无三平台结论。</span>'; return; }
+  el.innerHTML = rows.join("");
+}
+
+function icon(level){ return level==="err"?"⛔":(level==="warn"?"⚠️":(level==="ok"?"✅":"ℹ️")); }
+
+/* ============================ 生成 INI ============================ */
+function buildIni() {
+  const p=plat();
+  const n=currentSensors;
+  const L=[]; const push=s=>L.push(s);
+
+  push("platform = " + $("platform").value);
+  push(";==============================================================================");
+  push("; flex_vision data-driven configuration (generated)");
+  push("; Generated by data/tools/ini_gen/data_driven_config_generator.html");
+  push("; Platform: " + p.name);
+  push(";==============================================================================");
+  push("");
+  push("[path]");
+  push("tuning_bin_path = " + $("g_tuning_bin_path").value);
+  push("sns_drv_path = " + $("g_sns_drv_path").value);
+  push("");
+  push("[platform]");
+  push("PLAT_FORM = " + $("platform").value);
+  push("");
+  push("[ppl_des]");
+  push("ppl_type = " + $("g_ppl_type").value);
+  push("");
+  push("[sensor_top]");
+  push("sensor_num = " + n);
+  push("sync_mode = " + $("g_sync_mode").value);
+  if(+$("g_sync_fps").value>0) push("sync_fps = " + $("g_sync_fps").value);
+  push("");
+
+  for (let i=0;i<n;i++) {
+    const s=readSensor(i);
+    push(";==============================================================================");
+    push("; Sensor" + i);
+    push(";==============================================================================");
+    push("[sensor" + i + "]");
+    push("");
+    push("; --- Sensor identity ---");
+    push("sdrSensorTuningBinName  = " + s.sdrSensorTuningBinName);
+    push("hdrSensorTuningBinName  = " + s.hdrSensorTuningBinName);
+    push("nSensorObjName       = " + s.nSensorObjName);
+    push("nSensorLibName       = " + s.nSensorLibName);
+    push("sdrSettingIndex      = " + s.sdrSettingIndex);
+    push("hdrSettingIndex      = " + s.hdrSettingIndex);
+    push("eMasterSlaveSel      = " + s.eMasterSlaveSel);
+    push("");
+    push("; --- I2C bus wiring ---");
+    push("nBusType = " + s.nBusType);
+    push("nDevNode = " + s.nDevNode);
+    push("nResetGpio = " + s.nResetGpio);
+    push("nI2cAddr = " + s.nI2cAddr);
+    push("nImgVc = " + s.nImgVc);
+    push("");
+    push("; --- MCLK clock ---");
+    push("nSnsClkIdx  = " + s.nSnsClkIdx);
+    push("eSnsClkRate = " + s.eSnsClkRate);
+    push("");
+    push("; --- VIN device mapping ---");
+    push("nRxDev  = " + s.nRxDev);
+    push("nDevId  = " + s.nDevId);
+    push("nPipeId = " + s.nPipeId);
+    push("");
+    push("; --- MIPI physical layer ---");
+    push("eInputMode     = " + s.eInputMode);
+    push("ePhyMode       = " + s.ePhyMode);
+    push("eLaneNum       = " + s.eLaneNum);
+    push("sdrDataRate    = " + s.sdrDataRate);
+    push("hdrDataRate    = " + s.hdrDataRate);
+    push("nDataLaneMap0  = " + s.nDataLaneMap0);
+    push("nDataLaneMap1  = " + s.nDataLaneMap1);
+    push("nDataLaneMap2  = " + s.nDataLaneMap2);
+    push("nDataLaneMap3  = " + s.nDataLaneMap3);
+    push("nClkLane0      = " + s.nClkLane0);
+    push("nClkLane1      = " + s.nClkLane1);
+    for (const k of OPTIONAL_SENSOR_KEYS) {
+      const v = s[k];
+      if (v === undefined || v === "") continue;
+      push((k + "               ").slice(0,15) + "= " + v);
+    }
+    push("");
+    push("; --- Sensor key software configuration ---");
+    push("nWidth         = " + s.nWidth);
+    push("nHeight        = " + s.nHeight);
+    push("eSnsMode       = " + s.eSnsMode);
+    push("eRawType       = " + s.eRawType);
+    push("bAiIspEnable   = " + s.bAiIspEnable);
+    push("bLdcEnable     = " + s.bLdcEnable);
+    push("");
+  }
+
+  push(";==============================================================================");
+  push("; Data-driven pipeline topology ([pathN])");
+  push(";==============================================================================");
+  paths.forEach((pt,i)=>{
+    push("");
+    push("[path" + i + "]");
+    for (const line of pathIniLines(pt)) push(line);
+  });
+
+  push("");
+  push(";==============================================================================");
+  push("; Data-driven mode never builds a grid/stitch tile pipeline, but the legacy");
+  push("; [multiGrideDisplay] default is enable=1: media_cfg_mem_init then still reserves the");
+  push("; tile pool (2 blocks per camera at 960px tile width, ~0.76MB each) that nothing reads.");
+  push("; Measured on AX615 nand ddr128 with 2 cameras: pool blkSize=960KB blkCnt=4, unused.");
+  push(";==============================================================================");
+  push("[multiGrideDisplay]");
+  push("enable = 0");
+  push("");
+  push(";==============================================================================");
+  push("; IMU data acquisition (disabled)");
+  push(";==============================================================================");
+  push("[IMU]");
+  push("enable       = 0");
+  push("chip_type    = 0");
+  push("dev_path     =");
+  push("acc_odr      = -1");
+  push("gyr_odr      = -1");
+  push("ts_tick_hz   = 24000000");
+  push("");
+  push(";==============================================================================");
+  push("; Stereo depth (disabled)");
+  push(";==============================================================================");
+  push("[StereoDepth]");
+  push("enable          = 0");
+  push("");
+  return L.join("\n");
+}
+
+/* 单条 [pathN] 的 ini 行（生成结果与详情面板共用，保证两边一致） */
+function pathIniLines(pt){
+  const L=[];
+  L.push("sensor   = " + pt.sensor);
+  L.push("ivpsGrp  = " + pt.ivpsGrp);
+  L.push("ivpsChn  = " + pt.ivpsChn);
+  L.push("func     = " + pt.func);
+  if (pt.func==="venc") {
+    L.push("codec    = " + pt.codec);
+    L.push("vencChn  = " + pt.vencChn);
+    L.push("rc       = " + pt.rc);
+    L.push("bitrate  = " + pt.bitrate);
+    L.push("gop      = " + pt.gop);
+    if (pt.codec==="jpeg") L.push("qfactor  = " + pt.qfactor);
+  }
+  L.push("width    = " + pt.width);
+  L.push("height   = " + pt.height);
+  L.push("fps      = " + pt.fps);
+  L.push("link     = " + (pt.link?1:0));
+  L.push("linkMode = " + pt.linkMode);
+  L.push("osd      = " + (pt.osd?1:0));
+  L.push("fbc      = " + (pt.fbc?1:0));
+  if (pt.func==="venc") {
+    L.push("rtsp     = " + (pt.rtsp?1:0));
+    L.push("record   = " + (pt.record?1:0));
+  }
+  if (pt.vgp) L.push("vgp      = 1");
+  if (pt.inplace) L.push("inplace  = 1");
+  if (pt.cascade) L.push("cascade  = 1");
+  if (pt.sclType==="phase") L.push("sclType  = phase");
+  if (pt.crop) {
+    L.push("crop     = 1");
+    L.push("cropX    = " + pt.cropX);
+    L.push("cropY    = " + pt.cropY);
+    L.push("cropW    = " + pt.cropW);
+    L.push("cropH    = " + pt.cropH);
+  }
+  return L;
+}
+
+/* ============================ Path 详情 ============================ */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtKB = kb => kb>=1024 ? (kb/1024).toFixed(1)+" MB" : Math.round(kb)+" KB";
+
+function pathFacts(pt, idx){
+  const p=plat();
+  const f={};
+  const sns=readSensor(pt.sensor)||{};
+  f.sw=parseInt(sns.nWidth,10)||0; f.sh=parseInt(sns.nHeight,10)||0;
+  f.frameKB=pt.width*pt.height*1.5/1024;
+
+  const grpPaths=paths.filter(o=>o.ivpsGrp===pt.ivpsGrp);
+  const chns=[...new Set(grpPaths.map(o=>o.ivpsChn))].sort((a,b)=>a-b);
+  const vgpCnt=grpPaths.filter(o=>o.ivpsChn!==0&&(o.osd||o.vgp||o.inplace)).length;
+  f.chns=chns; f.filters=1+chns.length+vgpCnt;
+
+  if (pt.func==="venc") {
+    f.consumer=`VENC chn${pt.vencChn}（${pt.codec.toUpperCase()}，rc=${pt.rc}${pt.codec==="jpeg"?"，MJPEG":"，bitrate="+pt.bitrate+"Kbps"}）`;
+    f.rtsp=`rtsp://<ip>:8554/axstream${pt.vencChn}`+(pt.vencChn>=16?"（≥16，com_rtsp_init 会失败）":(pt.rtsp?"":"（rtsp=0 暂不生效，仍会入会话）"));
+    f.pairBase=Math.floor(pt.vencChn/2)*2;
+    const mate=paths.find((o,i)=>i!==idx&&o.func==="venc"&&Math.floor(o.vencChn/2)===Math.floor(pt.vencChn/2));
+    f.pair=mate?`pair ${f.pairBase}/${f.pairBase+1}，同组 path${paths.indexOf(mate)} ${mate.codec.toUpperCase()}`
+               :`pair ${f.pairBase}/${f.pairBase+1}（另一半空闲）`;
+  } else if (pt.func==="skel") {
+    f.consumer="SKEL 骨骼/车辆检测线程";
+  } else if (pt.func==="ives") {
+    f.consumer="IVES 运动检测线程";
+  } else if (pt.func==="user") {
+    f.consumer="用户算法取帧（GetChnFrame）";
+  } else {
+    f.consumer="STITCH_SRC 拼接源（VPP 合成器读取）";
+  }
+
+  f.engine = pt.sclType==="phase" ? "SCL/PHASE 多相位" : "SCL/VPSS 双线性";
+  f.mode = pt.link ? (pt.linkMode==="lowmem" ? "link=1 lowmem（HSK 硬件链接）" : "link=1 offline（帧级软件链接）")
+                   : "link=0 仅 IVPS 输出（下游软件取帧）";
+  f.src = (f.sw&&f.sh) ? `sensor${pt.sensor} ${f.sw}×${f.sh}` : `sensor${pt.sensor}（分辨率未填写）`;
+  if (pt.crop) f.src += ` → crop ${pt.cropX},${pt.cropY},${pt.cropW}×${pt.cropH}`;
+  f.srcW = pt.crop ? pt.cropW : f.sw;
+  f.srcH = pt.crop ? pt.cropH : f.sh;
+  f.ratio = (f.srcW&&f.srcH) ? (pt.width/f.srcW) : 0;
+  f.scale = !f.ratio ? "未知（源分辨率未填写）"
+          : f.ratio>1.001 ? `放大 ${f.ratio.toFixed(2)}×${pt.ivpsChn!==0?"（chn≠0 不允许，会报错）":""}`
+          : f.ratio<0.999 ? `缩小 ${f.ratio.toFixed(2)}×`
+          : "1:1";
+  f.rawKbps = pt.width*pt.height*1.5*8/1024*pt.fps;
+  f.fbc = pt.fbc ? `开（lossy level ${p.fbcLevel}）` : "关";
+  f.pool = (p.pathPoolFromSensor && f.sw && f.sh && (pt.width>f.sw || pt.height>f.sh))
+    ? `按输出几何追加未压缩公共池约 ${fmtKB(6*f.frameKB)}（6 块）`
+    : (p.vinLossy && !pt.fbc)
+      ? (pt.width<=1280&&pt.height<=720 ? "复用 SKEL 未压缩 tap 池（≤720p）"
+        : pt.width<=640&&pt.height<=360 ? "复用 IVES 未压缩 tap 池（≤360p）"
+        : "无未压缩池可用，运行时整组 0 帧")
+      : "复用公共池块，不额外分配";
+  return f;
+}
+
+function detailHtml(pt, idx, myIssues){
+  const p=plat(), f=pathFacts(pt, idx);
+  const row=(k,v)=>`<div class="prow"><span class="k">${k}</span><span>${v}</span></div>`;
+  const lv=myIssues.map(it=>`<div class="chk-item ${it.level}" style="margin:2px 0;padding:4px 7px;">${icon(it.level)} ${esc(it.text)}</div>`).join("");
+  return row("消费者", esc(f.consumer))
+    + row("IVPS", `grp${pt.ivpsGrp}/chn${pt.ivpsChn} · ${f.engine} · ${f.mode}`)
+    + row("输入", esc(f.src))
+    + row("输出", `${pt.width}×${pt.height}@${pt.fps}fps · ${f.scale}`)
+    + (p.maxFiltersPerGrp ? row("filter 预算", `grp${pt.ivpsGrp} 通道 [${f.chns.join(",")}]，filter 共 ${f.filters}/${p.maxFiltersPerGrp}（GDC+每通道SCL+非chn0 VGP）`) : "")
+    + row("FBC", f.fbc)
+    + row("帧/码率", `${fmtKB(f.frameKB)}/帧（YUV420-8bit）· 原始 ${(f.rawKbps/1024).toFixed(1)} Mbps`
+        + (pt.func==="venc"&&pt.codec!=="jpeg"&&pt.bitrate ? ` · 编码 ${pt.bitrate} Kbps ≈ ${(pt.rawKbps/pt.bitrate).toFixed(1)}:1` : ""))
+    + (pt.func==="venc" ? row("VENC 组", esc(f.pair)) + row("RTSP", esc(f.rtsp)) : "")
+    + row("内存/池", esc(f.pool))
+    + (myIssues.length ? `<div style="margin-top:8px;">${lv}</div>` : "");
+}
+
+function renderPathDetails(issues){
+  paths.forEach((pt,idx)=>{
+    const el=$(`p${idx}_detail`); if(!el) return;
+    const my=issues.filter(it=>it.text.startsWith(`path${idx} `));
+    el.innerHTML=detailHtml(pt, idx, my);
+  });
+  renderPathTable(issues);
+  renderPathDigest(issues);
+  renderPipePreview(issues,"importPipe");
+  const ip=$("importPipe"); if (ip) ip.style.display=paths.length?"block":"none";
+}
+
+/* 第 0 步（导入区）的 path 清单：导入/生成后立刻把 path0..N 的关键选项逐行罗列，
+ * 点「编辑」跳到第 3 步对应参数卡片（默认全部展开）。 */
+function renderPathDigest(issues){
+  const el=$("importSummary"); if (!el) return;
+  if (!paths.length){
+    el.innerHTML = importHadNoPaths
+      ? `<div class="dhead"><b>没有 [pathN] 节</b><span class="hint">导入的是 legacy（非 data-driven）配置，拓扑为空。要得到 data-driven 结果，请在第 3 步用「+ 添加 path」重建，或改用 data/ini/*/*_path.ini。</span></div>`
+      : "";
+    return;
+  }
+  const rows=paths.map((pt,idx)=>{
+    const my=(issues||[]).filter(it=>it.text.startsWith(`path${idx} `));
+    const errs=my.filter(it=>it.level==="err").length, warns=my.filter(it=>it.level==="warn").length;
+    const cls=errs?"row-err":(warns?"row-warn":"");
+    const codec = pt.func==="venc" ? `${esc(pt.codec)} / vc${pt.vencChn}` : "—";
+    const flags = [pt.link?"link":"tap", pt.fbc?"fbc":"", pt.osd?"osd":"", pt.cascade?"cascade":""].filter(Boolean).join(" · ");
+    const out = pt.func==="venc" ? `${pt.rtsp?"RTSP":""}${pt.record?"/record":""}` || "—" : "—";
+    return `<tr class="${cls}">
+      <td class="mono">path${idx}</td>
+      <td class="mono">s${pt.sensor} · g${pt.ivpsGrp}/c${pt.ivpsChn}</td>
+      <td class="mono">${pt.width}×${pt.height}@${pt.fps}</td>
+      <td class="mono">${esc(pt.func)}</td>
+      <td class="mono">${codec}</td>
+      <td class="mono">${flags||"—"}</td>
+      <td class="mono">${out}</td>
+      <td><a class="pdig" href="#pathcard${idx}">编辑 ▸</a></td>
+    </tr>`;
+  });
+  el.innerHTML = `<div class="dhead"><b>path 清单（${paths.length} 条）</b>`
+    + `<span class="hint">导入后在此直接列出每条 path 的选项；点「编辑」跳到第 3 步参数，下方为整链路拓扑预览</span></div>`
+    + `<table class="ptable"><thead><tr>`
+    + `<th>path</th><th>sensor · grp/chn</th><th>分辨率@fps</th><th>func</th><th>编码 / vencChn</th><th>链路 / 压缩 / 叠加</th><th>发布</th><th></th>`
+    + `</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+}
+
+function renderPathTable(issues){
+  const el=$("pathTable"); if(!el) return;
+  if(!paths.length){ el.innerHTML=`<span class="hint">添加 path 后这里显示逐条详情。</span>`; return; }
+  const p=plat();
+  const rows=paths.map((pt,idx)=>{
+    const f=pathFacts(pt, idx);
+    const my=issues.filter(it=>it.text.startsWith(`path${idx} `));
+    const errs=my.filter(it=>it.level==="err").length, warns=my.filter(it=>it.level==="warn").length;
+    const cls=errs?"row-err":(warns?"row-warn":"");
+    const consumer=pt.func==="venc"?`venc ${pt.vencChn}<br><span class="ini-loc">${esc(pt.codec)}</span>`
+      :esc(pt.func);
+    return `<tr class="${cls}">
+      <td class="ini-loc">${idx}</td>
+      <td>${consumer}</td>
+      <td class="ini-loc">grp${pt.ivpsGrp}/chn${pt.ivpsChn}</td>
+      <td>${pt.width}×${pt.height}@${pt.fps}</td>
+      <td>${f.ratio?f.ratio.toFixed(2)+"×":"?"}</td>
+      <td class="ini-loc">${pt.func==="venc"?f.pairBase+"/"+(f.pairBase+1):"-"}</td>
+      <td class="ini-loc">${pt.func==="venc"?"axstream"+pt.vencChn+(pt.vencChn>=16?" ✗":(pt.rtsp?"":"*")):"-"}</td>
+      <td>${Math.round(f.frameKB)} KB</td>
+      <td>${pt.fbc?"fbc"+p.fbcLevel:"raw"}</td>
+      <td>${errs?`<span style="color:#b91c1c;">${errs} 错误</span> `:""}${warns?`<span style="color:#a16207;">${warns} 告警</span>`:""}${!errs&&!warns?"正常":""}</td>
+    </tr>`;
+  }).join("");
+  el.innerHTML=`<div class="sumline">
+      <span class="pill">${paths.length} 条 path</span>
+      <span class="pill ok">venc ${paths.filter(x=>x.func==="venc").length}</span>
+      <span class="pill">skel ${paths.filter(x=>x.func==="skel").length}</span>
+      <span class="pill">ives ${paths.filter(x=>x.func==="ives").length}</span>
+      <span class="pill">${paths.filter(x=>x.func==="venc").length} 路编码 → RTSP</span>
+    </div>
+    <table class="ptable"><thead><tr>
+      <th>#</th><th>消费者</th><th>IVPS</th><th>输出</th><th>缩放</th>
+      <th>VENC 组</th><th>RTSP</th><th>帧大小</th><th>输入</th><th>校验</th>
+    </tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+/* ============================ Pipeline 预览图 ============================ */
+function clipTxt(s,n){ s=String(s==null?"":s); return s.length>n?s.slice(0,n-1)+"…":s; }
+
+function renderPipePreview(issues, targetId){
+  const el=$(targetId); if(!el) return;
+  if(!paths.length){ el.innerHTML=`<span class="hint">添加 path 后这里显示 pipeline 结构图。</span>`; return; }
+  const p=plat(), pk=$("platform").value;
+  /* 整链路五段：传感器/VIN·ISP → IVPS grp(GDC/SCL) → LINK → 编码/检测 → 输出(RTSP/记录) */
+  const W=1180, rowH=64, headH=26;
+  const X1=8,  W1=180;   // 传感器 / VIN / ISP
+  const X2=200, W2=250;  // IVPS grp / chn
+  const X3=462, W3=130;  // link
+  const X4=604, W4=250;  // VENC / SKEL / IVES
+  const X5=866, W5=300;  // RTSP / 记录
+  const pal={
+    err:{s:"#dc2626",f:"#fef2f2",t:"#991b1b"},
+    warn:{s:"#d97706",f:"#fffbeb",t:"#92400e"},
+    ok:{s:"#2563eb",f:"#eff6ff",t:"#1e3a8a"},
+    off:{s:"#94a3b8",f:"#f8fafc",t:"#64748b",dash:"4 3"},
+  };
+  const stOf=idx=>{
+    const pt=paths[idx];
+    if(pt.enable===0||pt.enable===false) return "off";
+    const my=issues.filter(it=>it.text.startsWith(`path${idx} `));
+    if(my.some(it=>it.level==="err")) return "err";
+    if(my.some(it=>it.level==="warn")) return "warn";
+    return "ok";
+  };
+  const T=(x,y,s,size,fill,weight,maxLen)=>
+    `<text x="${x}" y="${y}" font-size="${size||11}" fill="${fill||"#334155"}"${weight?` font-weight="${weight}"`:""} font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">${esc(clipTxt(s,maxLen||46))}</text>`;
+  const box=(x,y,w,h,c)=>
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${c.f}" stroke="${c.s}" stroke-width="1.4"${c.dash?` stroke-dasharray="${c.dash}"`:""}/>`;
+  const arrow=(x1,x2,y)=>
+    `<line x1="${x1}" y1="${y}" x2="${x2-6}" y2="${y}" stroke="#94a3b8" stroke-width="1.4"/>`
+    +`<path d="M${x2-7} ${y-4} L${x2} ${y} L${x2-7} ${y+4} Z" fill="#94a3b8"/>`;
+  const noteFor = pk==="ax615" ? "源池 LOSSY · HSK 仅 JPEG，每引擎每组 1 条"
+    : pk==="ax637" ? "VPP root + SCL 通道 · 全部 offline"
+    : "全部 offline · JPEG 无 FBC 压缩输入";
+  const sv=v => (v===""||v==null) ? "?" : v;
+
+  const groups={};
+  paths.forEach((pt,i)=>{ (groups[pt.ivpsGrp]=groups[pt.ivpsGrp]||[]).push(i); });
+  const keys=Object.keys(groups).map(Number).sort((a,b)=>a-b);
+  const body=[];
+
+  // 图例
+  body.push(T(10,14,"图例：",11,"#64748b"));
+  [["ok","正常"],["warn","告警"],["err","错误"],["off","关闭 / 未启用"]].forEach(([k,label],i)=>{
+    const x=52+i*118;
+    body.push(`<rect x="${x}" y="5" width="12" height="12" rx="3" fill="${pal[k].f}" stroke="${pal[k].s}"${pal[k].dash?` stroke-dasharray="${pal[k].dash}"`:""}/>`);
+    body.push(T(x+17,15,label,11,"#64748b"));
+  });
+
+  // 列标题
+  body.push(T(X1,36,"传感器 · VIN/ISP",11,"#64748b",650));
+  body.push(T(X2,36,"IVPS grp · GDC/SCL",11,"#64748b",650));
+  body.push(T(X3,36,"LINK",11,"#64748b",650));
+  body.push(T(X4,36,"编码 / 检测",11,"#64748b",650));
+  body.push(T(X5,36,"输出 · RTSP / 记录",11,"#64748b",650));
+
+  let y=46;
+  keys.forEach(gk=>{
+    const idxs=groups[gk];
+    const blockH=headH + idxs.length*rowH + 10;
+    body.push(`<rect x="2" y="${y}" width="${W-4}" height="${blockH}" rx="11" fill="#f8fafc" stroke="#e2e8f0"/>`);
+    const firstPt=paths[idxs[0]];
+    const sn=readSensor(firstPt.sensor)||{};
+    const sName=sn.nSensorObjName||sn.nSensorLibName||"";
+
+    // 传感器 / VIN / ISP 段
+    const sy=y+4, sh=blockH-8;
+    body.push(box(X1,sy,W1,sh,{s:"#cbd5e1",f:"#ffffff"}));
+    body.push(T(X1+12, sy+20, `sensor${firstPt.sensor} · VIN/ISP`, 12, "#0f172a", 650));
+    body.push(T(X1+12, sy+38, `Dev${sv(sn.nDevId)} · Pipe${sv(sn.nPipeId)} · Rx${sv(sn.nRxDev)}`, 10.5, "#334155", 0, 26));
+    body.push(T(X1+12, sy+55, `${sv(sn.nWidth)}×${sv(sn.nHeight)} RAW${sv(sn.eRawType)}`, 10.5, "#334155", 0, 26));
+    body.push(T(X1+12, sy+72, sName||"驱动库未填", 10, "#64748b", 0, 26));
+
+    body.push(T(X2, y+16, `sensor${firstPt.sensor} · IVPS grp${gk} · ${idxs.length} 路输出`, 11, "#475569", 650, 40));
+    body.push(T(X5, y+16, noteFor, 10.5, "#94a3b8", 0, 46));
+
+    idxs.forEach((idx,k)=>{
+      const pt=paths[idx], f=pathFacts(pt,idx), st=stOf(idx), c=pal[st];
+      const rowTop=y+headH+k*rowH, by=rowTop+6, bh=rowH-12, cy=by+bh/2;
+      const row=[];
+
+      // IVPS 段
+      row.push(arrow(X1+W1,X2,cy));
+      row.push(box(X2,by,W2,bh,c));
+      row.push(T(X2+10, by+16, `path${idx} · grp${gk}/chn${pt.ivpsChn}`, 11.5, c.t, 650, 34));
+      row.push(T(X2+10, by+30, `SCL ${pt.sclType==="phase"?"phase 多相位":"bilinear"}${p.maxFiltersPerGrp?` · filter ${f.filters}/${p.maxFiltersPerGrp}`:""}`, 10.5, "#475569", 0, 38));
+      row.push(T(X2+10, by+44, `${f.srcW||"?"}×${f.srcH||"?"} → ${pt.width}×${pt.height}@${pt.fps}`, 10.5, "#64748b", 0, 38));
+
+      // LINK 段
+      row.push(arrow(X2+W2,X3,cy));
+      const lc = !pt.link ? pal.off : c;
+      const lTitle = !pt.link ? "无 LINK" : (pt.linkMode==="lowmem" ? "LOWMEM" : "OFFLINE");
+      const lSub = !pt.link ? "仅 IVPS 输出" : (pt.linkMode==="lowmem" ? "HSK 硬件链接" : "帧级软件链接");
+      row.push(box(X3,by,W3,bh,lc));
+      row.push(T(X3+10, by+16, lTitle, 11, lc.t, 650, 14));
+      row.push(T(X3+10, by+30, lSub, 10, "#475569", 0, 18));
+      if (pt.linkMode==="lowmem") row.push(T(X3+10, by+44, pk==="ax615"?"仅 JPEG":"", 10, "#64748b", 0, 16));
+
+      // 编码 / 检测段
+      row.push(arrow(X3+W3,X4,cy));
+      let cTitle, cSub1, cSub2;
+      if (pt.func==="venc") {
+        cTitle = `VENC chn${pt.vencChn} · ${pt.codec.toUpperCase()}`;
+        cSub1 = `pair ${f.pairBase}/${f.pairBase+1} · rc${pt.rc}` + (pt.codec==="jpeg"?` · q${pt.qfactor}`:"");
+        cSub2 = `${pt.bitrate} Kbps · gop ${pt.gop} · ${pt.fbc?(p.fbcLevel?"fbc"+p.fbcLevel:"fbc"):"raw"}`;
+      } else if (pt.func==="skel") { cTitle="SKEL 骨骼/车辆检测"; cSub1="IVPS tap 输出"; cSub2=`${pt.width}×${pt.height}@${pt.fps}`; }
+      else if (pt.func==="ives") { cTitle="IVES 运动检测"; cSub1="IVPS tap 输出"; cSub2=`${pt.width}×${pt.height}@${pt.fps}`; }
+      else if (pt.func==="user") { cTitle="USER 算法取帧"; cSub1="软件 taker 读取"; cSub2=`${pt.width}×${pt.height}@${pt.fps}`; }
+      else { cTitle="STITCH_SRC 拼接源"; cSub1="VPP 合成器读取"; cSub2=`${pt.width}×${pt.height}@${pt.fps}`; }
+      row.push(box(X4,by,W4,bh,c));
+      row.push(T(X4+10, by+16, cTitle, 11.5, c.t, 650, 34));
+      row.push(T(X4+10, by+30, cSub1, 10.5, "#475569", 0, 38));
+      row.push(T(X4+10, by+44, cSub2, 10.5, "#64748b", 0, 38));
+
+      // 输出段
+      row.push(arrow(X4+W4,X5,cy));
+      let oTitle, oSub1, oSub2;
+      if (pt.func==="venc") {
+        oTitle = pt.rtsp ? `RTSP axstream${pt.vencChn}` : "未开 RTSP";
+        oSub1 = `record=${pt.record?1:0} · ${pt.codec.toUpperCase()}${pt.vencChn>=16?" · ⚠ vencChn≥16":""}`;
+        oSub2 = pt.rtsp ? `rtsp://:8554/axstream${pt.vencChn}` : "仅编码，无 RTSP 输出";
+      } else {
+        oTitle = "无 RTSP 输出";
+        oSub1 = "IVPS 输出由软件读取";
+        oSub2 = "";
+      }
+      const oc = (pt.func==="venc" && !pt.rtsp) ? pal.off : c;
+      row.push(box(X5,by,W5,bh,oc));
+      row.push(T(X5+10, by+16, oTitle, 11.5, oc.t, 650, 36));
+      row.push(T(X5+10, by+30, oSub1, 10.5, "#475569", 0, 42));
+      row.push(T(X5+10, by+44, oSub2, 10.5, "#64748b", 0, 42));
+      row.push(`<title>${esc(`path${idx}: sensor${pt.sensor} → VIN Dev${sv(sn.nDevId)}/Pipe${sv(sn.nPipeId)} → IVPS grp${gk}/chn${pt.ivpsChn} → ${lTitle} → ${f.consumer}${pt.func==="venc"?" → "+f.rtsp:""}`)}</title>`);
+      body.push(`<g>${row.join("")}</g>`);
+    });
+    y += blockH + 14;
+  });
+
+  const used=new Set(paths.map(pt=>pt.sensor));
+  const unused=[];
+  for(let i=0;i<currentSensors;i++) if(!used.has(i)) unused.push(`sensor${i}`);
+  if(unused.length) body.push(T(10, y+12, `未配置 path：${unused.join(" / ")}`, 11, "#94a3b8"));
+  const H=y+(unused.length?26:10);
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="min-width:${W}px" xmlns="http://www.w3.org/2000/svg">${body.join("")}</svg>`;
+}
+
+/* ============================ INI 解析 / 校验 / 导入 ============================
+ * 规则对齐 src/common/com_cfg_parse.c（com_cfg_loadIni / com_cfg_paths_parse /
+ * com_cfg_paths_finalize）。浏览器里无法确认的事实（.so、tuning bin、公共池、
+ * 板端 CMM）只给提示，不伪装成校验通过。 */
+
+const INI_PATH_KNOWN = {
+  "path": ["tuning_bin_path","sns_drv_path"],
+  "platform": ["PLAT_FORM"],
+  "ppl_des": ["ppl_type"],
+  "sensor_top": ["sensor_num","sync_mode","sync_fps","slave_sync","slave_sync_fps","slave_sync_switch"],
+  "serdes": ["enable","board_id"],
+};
+const INI_PATH_KEYS = new Set([
+  "enable","sensor","ivpsGrp","ivpsChn","func","codec","width","height","fps",
+  "link","linkMode","osd","fbc","vgp","inplace","cascade","sclType","record",
+  "vencChn","rc","bitrate","gop","qfactor","rtsp","crop","cropX","cropY","cropW","cropH",
+]);
+const INI_SENSOR_KEYS = new Set(SENSOR_FIELDS.map(f=>f[1]).concat([
+  "enable","mirror_flip","nDataRate","nDataLaneMap4","nDataLaneMap5","nDataLaneMap6","nDataLaneMap7","nLineNum",
+]));
+const INI_LEGACY_SECTIONS = ["Encode","multiGrideDisplay","Skel","Ives","IMU","StereoDepth"];
+
+function iniUnquote(v){
+  if (v.length>=2 && ((v[0]==='"'&&v[v.length-1]==='"')||(v[0]==="'"&&v[v.length-1]==="'"))) return v.slice(1,-1);
+  return v;
+}
+
+function iniParse(text){
+  const res={global:{},sections:[],secMap:{},issues:[]};
+  const lines=text.replace(/^﻿/,"").split(/\r?\n/);
+  let cur=null;
+  lines.forEach((raw,i)=>{
+    const ln=i+1;
+    let s=raw.trim();
+    if(!s || s[0]===";" || s[0]==="#") return;
+    const ci=s.indexOf(";");                 // 运行时先剥行尾 ';' 注释
+    if(ci>=0) s=s.slice(0,ci).trim();
+    if(!s) return;
+    if(s[0]==="["){
+      const e=s.indexOf("]");
+      if(e<0){ res.issues.push({level:"err",line:ln,text:"节行缺少 ']'，运行时整行跳过"}); return; }
+      const name=s.slice(1,e).trim();
+      if(!name){ res.issues.push({level:"err",line:ln,text:"空节名 []，运行时跳过"}); return; }
+      cur={name,line:ln,keys:{},lines:{},keyOrder:[]};
+      res.sections.push(cur);
+      (res.secMap[name]=res.secMap[name]||[]).push(cur);
+      const tail=s.slice(e+1).trim();
+      if(tail) res.issues.push({level:"warn",line:ln,text:`[${name}] 节名后的内容被忽略：${tail}`});
+      return;
+    }
+    const eq=s.indexOf("=");
+    if(eq<0){ res.issues.push({level:"warn",line:ln,text:"键值行缺少 '='，运行时整行跳过"}); return; }
+    if(!cur){
+      const gk=s.slice(0,eq).trim();
+      const gv=iniUnquote(s.slice(eq+1).trim());
+      if(gk.toLowerCase()==="platform"){ res.global.platform=gv; return; }
+      res.issues.push({level:"warn",line:ln,text:"键值行出现在任何节之前，运行时忽略"}); return;
+    }
+    const k=s.slice(0,eq).trim();
+    if(!k){ res.issues.push({level:"warn",line:ln,text:"空键名，运行时忽略"}); return; }
+    const v=iniUnquote(s.slice(eq+1).trim());
+    if(cur.keys[k]!==undefined) res.issues.push({level:"warn",line:ln,text:`[${cur.name}] 重复键 ${k}，运行时首次生效（本行被忽略）`});
+    else cur.keys[k]=v;
+    if(cur.lines[k]===undefined) cur.lines[k]=ln;
+    cur.keyOrder.push(k);
+  });
+  return res;
+}
+
+function validateIni(text, platOverride){
+  const ov=platOverride&&PLATFORMS[platOverride]?PLATFORMS[platOverride]:null;
+  const P=iniParse(text);
+  const issues=P.issues.slice();
+  const add=(level,line,text)=>issues.push({level,line,text});
+  const S=P.secMap;
+  const first=n=>(S[n]&&S[n][0])||null;
+  const str=(sec,k,def)=>{const s=first(sec); return s&&s.keys[k]!==undefined?s.keys[k]:def;};
+  const num=(sec,k,def)=>{const v=str(sec,k,undefined); if(v===undefined||v==="") return def; const n=parseInt(v,10); return isNaN(n)?def:n;};
+  const lineOf=(sec,k)=>{const s=first(sec); return s?(s.lines[k]!==undefined?s.lines[k]:s.line):0;};
+  const keyLine=(s,k)=>s.lines[k]!==undefined?s.lines[k]:s.line;
+
+  // 重复节
+  for(const [name,arr] of Object.entries(S))
+    for(let i=1;i<arr.length;i++) add("warn",arr[i].line,`重复节 [${name}]，运行时按键全局合并、首次出现的键生效`);
+
+  // 未知节
+  for(const name of Object.keys(S)){
+    if(/^(path|sensor|uvc|stitch)\d+$/.test(name)) continue;
+    if(INI_PATH_KNOWN[name] || INI_LEGACY_SECTIONS.includes(name)) continue;
+    add("warn",S[name][0].line,`未知节 [${name}]，运行时不会读取（拼写错误？）`);
+  }
+
+  // 已知节的未知键
+  for(const [sec,keys] of Object.entries(INI_PATH_KNOWN)){
+    (S[sec]||[]).forEach(s=>{
+      for(const k of s.keyOrder) if(!keys.includes(k)) add("warn",keyLine(s,k),`[${sec}] 未知键 ${k}，运行时忽略`);
+    });
+  }
+
+  // [sensor_top]
+  if(!S.sensor_top) add("err",0,"缺少 [sensor_top] 节，com_cfg_loadIni 直接返回 INVALID_PARAM");
+  const sensorNum=num("sensor_top","sensor_num",0);
+  if(!(sensorNum>=1&&sensorNum<=8))
+    add("err",lineOf("sensor_top","sensor_num"),`sensor_num=${sensorNum} 非法（必须 1..8，APP_MAX_CAMERA_NUM=8；运行时拒绝）`);
+
+  const sync=num("sensor_top","sync_mode",num("sensor_top","slave_sync",0));
+  if(![0,2,3].includes(sync)) add("err",lineOf("sensor_top",S.sensor_top&&first("sensor_top").keys["sync_mode"]!==undefined?"sync_mode":"slave_sync"),`sync_mode=${sync} 非法（0=off/2=PWM/3=GPIO，1 保留；运行时拒绝）`);
+  if(num("sensor_top","slave_sync_switch",0)) add("err",lineOf("sensor_top","slave_sync_switch"),"slave_sync_switch 已废弃，运行时直接拒绝，请改用 sync_mode=2/3");
+  if(sync!==0 && first("sensor_top") && first("sensor_top").keys["sync_fps"]===undefined) add("info",first("sensor_top").line,"sync_mode≠0 但未写 sync_fps：运行时按 0 处理");
+  if(first("sensor_top")&&first("sensor_top").keys["slave_sync"]!==undefined) add("warn",keyLine(first("sensor_top"),"slave_sync"),"[sensor_top] slave_sync 已废弃，请改名 sync_mode");
+
+  // [ppl_des]
+  const ppl=num("ppl_des","ppl_type",0);
+  if(ppl!==0&&ppl!==1) add("err",lineOf("ppl_des","ppl_type"),`ppl_type=${ppl} 非法（仅 0 视频 / 1 后端预留；运行时拒绝）`);
+
+  // [platform]
+  let p=ov||plat();
+  const pfSection=str("platform","PLAT_FORM","").trim();
+  const pfTop=(P.global&&P.global.platform?P.global.platform:"").trim();
+  if(pfSection && pfTop && pfSection.toLowerCase()!==pfTop.toLowerCase())
+    add("warn",lineOf("platform","PLAT_FORM"),`顶层 platform=${pfTop} 与 [platform] PLAT_FORM=${pfSection} 不一致；运行时只读取 [platform] PLAT_FORM`);
+  const pf=(pfSection||pfTop).toLowerCase();
+  const pfSrc=pfSection?"PLAT_FORM":"顶层 platform";
+  if(pf){
+    if(!PLATFORMS[pf]) add("err",lineOf("platform","PLAT_FORM"),`${pfSrc}=${pf} 不是已知平台（ax615/ax650/ax637），启动时会与二进制平台不匹配而被拒绝`);
+    else if(ov){
+      if(pf!==platOverride)
+        add("warn",lineOf("platform","PLAT_FORM"),`ini 声明 ${pfSrc}=${pf}，本次按所选 ${p.name} 校验：同一份 ini 的格式相同，但各平台能力/实测限制不同`);
+    }
+    else p=PLATFORMS[pf];
+  } else {
+    add("info",0, ov ? `ini 未写 [platform] PLAT_FORM / 顶层 platform，按所选 ${p.name} 校验能力`
+                     : `未写 [platform] PLAT_FORM / 顶层 platform，按当前选择的 ${p.name} 校验能力`);
+  }
+  if(num("serdes","enable",0) && p!==PLATFORMS.ax650)
+    add("warn",lineOf("serdes","enable"),"[serdes] enable=1 只在 AX650（PLAT_HAS_SERDES=1）编译进去，其他平台不会探测");
+
+  // [sensorN]
+  const snsDims=[];
+  for(let i=0;i<sensorNum;i++){
+    const name="sensor"+i;
+    const s=first(name);
+    if(!s){ add("err",0,`缺少 [${name}]（sensor_num=${sensorNum} 要求 sensor0..sensor${sensorNum-1}，运行时拒绝）`); snsDims[i]={w:0,h:0}; continue; }
+    for(const k of s.keyOrder) if(!INI_SENSOR_KEYS.has(k)) add("warn",keyLine(s,k),`[${name}] 未知键 ${k}，运行时忽略`);
+    if(num(name,"enable",1)===0){ add("info",s.line,`[${name}] enable=0，运行时跳过该 sensor`); }
+
+    const lane=num(name,"eLaneNum",4);
+    if(lane===0) add("err",keyLine(s,"eLaneNum"),`[${name}] eLaneNum=0（运行时拒绝）`);
+    else if(![2,4,8].includes(lane)) add("warn",keyLine(s,"eLaneNum"),`[${name}] eLaneNum=${lane} 不是常见值（2/4/8），MIPI 很难起流`);
+    if(num(name,"eSnsClkRate",27000000)===0) add("err",keyLine(s,"eSnsClkRate"),`[${name}] eSnsClkRate=0（运行时拒绝）`);
+
+    const w=num(name,"nWidth",2688), h=num(name,"nHeight",1520);
+    snsDims[i]={w,h};
+    if(!w||!h) add("err",keyLine(s,"nWidth"),`[${name}] 分辨率 ${w}×${h} 非法（运行时拒绝）`);
+    const mf=num(name,"mirror_flip",0);
+    if(mf<0||mf>3) add("err",keyLine(s,"mirror_flip"),`[${name}] mirror_flip=${mf} 非法（0..3，运行时拒绝）`);
+    const mode=num(name,"eSnsMode",1);
+    if(mode!==1&&mode!==2) add("warn",keyLine(s,"eSnsMode"),`[${name}] eSnsMode=${mode} 非常见值（1 SDR / 2 HDR）`);
+    const raw=num(name,"eRawType",10);
+    if(![8,10,12,14,16].includes(raw)) add("warn",keyLine(s,"eRawType"),`[${name}] eRawType=${raw} 非常见值（8/10/12/14/16）`);
+
+    const dl=[0,1,2,3].map(k=>num(name,"nDataLaneMap"+k,[0,1,3,4][k]));
+    const cl=[num(name,"nClkLane0",2),num(name,"nClkLane1",5)];
+    if(dl.every(v=>v===0)&&cl.every(v=>v===0)) add("err",s.line,`[${name}] 6 个 MIPI lane 全为 0（运行时拒绝）`);
+    if(cl[0]===cl[1]) add("err",s.line,`[${name}] nClkLane0 == nClkLane1 == ${cl[0]}（运行时拒绝）`);
+    if(num(name,"eInputMode",0)===0){
+      const used=dl.filter(v=>v>=0);
+      if(new Set(used).size!==used.length) add("err",s.line,`[${name}] MIPI data lane 冲突：${dl.join(",")}（使用中的 lane 必须唯一，运行时拒绝）`);
+    }
+    if(!String(s.keys["nSensorLibName"]||"").trim()) add("warn",s.line,`[${name}] 未填 nSensorLibName，sensor 驱动库不会被加载`);
+  }
+  for(const name of Object.keys(S)){
+    const m=name.match(/^sensor(\d+)$/);
+    if(m && sensorNum>=1 && +m[1]>=sensorNum) add("warn",S[name][0].line,`[${name}] 超出 sensor_num=${sensorNum}，运行时不会读取`);
+  }
+  if(sync!==0){
+    const bad=[];
+    for(let i=0;i<sensorNum;i++){
+      const name="sensor"+i; if(!S[name]) continue;
+      if(num(name,"enable",1)===0) continue;
+      const sel=num(name,"eMasterSlaveSel",0);
+      if(sel!==3) bad.push(`${name}(=${sel})`);
+    }
+    if(bad.length) add("err",lineOf("sensor_top","sync_mode"),`sync_mode=${sync} 要求所有启用的 sensor eMasterSlaveSel=3，但 ${bad.join("、")} 不是（运行时拒绝）`);
+  }
+
+  // [pathN]
+  const pathSecs=Object.keys(S).filter(n=>/^path\d+$/.test(n))
+    .map(n=>[n,+n.slice(4)]).sort((a,b)=>a[1]-b[1]);
+  if(!pathSecs.length){
+    add("info",0,"未发现 [pathN]：运行时回落到 role-driven 旧拓扑（[multiGrideDisplay]/[Encode] 等）");
+  }
+
+  const vencClass=new Array(25).fill(0), vencUsed=new Array(25).fill(0);
+  const grpChn={}, recs=[];
+  let skelCnt=0, ivesCnt=0, pathCnt=0;
+  const iniHasSkel=pathSecs.some(([n])=>str(n,"func","venc")==="skel"&&num(n,"enable",1)!==0);
+  const iniHasIves=pathSecs.some(([n])=>str(n,"func","venc")==="ives"&&num(n,"enable",1)!==0);
+
+  pathSecs.forEach(([name,idx])=>{
+    const s=first(name);
+    if(idx>=16){ add("warn",s.line,`[${name}] 索引 ≥16，com_cfg 只扫描 path0..path15，该节被忽略`); return; }
+    for(const k of s.keyOrder) if(!INI_PATH_KEYS.has(k)) add("warn",keyLine(s,k),`[${name}] 未知键 ${k}，运行时忽略`);
+    if(num(name,"enable",1)===0){ add("info",s.line,`[${name}] enable=0，运行时跳过`); return; }
+    pathCnt++;
+
+    const sensor=num(name,"sensor",0);
+    const grp=num(name,"ivpsGrp",sensor);
+    const chn=num(name,"ivpsChn",idx);
+    if(sensor<0||sensor>=sensorNum) add("err",keyLine(s,"sensor"),`[${name}] sensor=${sensor} 越界（0..${sensorNum-1}，运行时拒绝）`);
+    if(grp<0||grp>=p.maxGrp) add("err",keyLine(s,"ivpsGrp"),`[${name}] ivpsGrp=${grp} 越界（0..${p.maxGrp-1}，运行时拒绝）`);
+    if(chn<0||chn>=p.maxChnPerGrp) add("err",keyLine(s,"ivpsChn"),`[${name}] ivpsChn=${chn} 越界（0..${p.maxChnPerGrp-1}，运行时拒绝）`);
+
+    const funcS=str(name,"func","venc");
+    if(!["venc","jpeg","skel","ives","user","stitch"].includes(funcS)){ add("err",keyLine(s,"func"),`[${name}] func=${funcS} 非法（venc/jpeg/skel/ives/user/stitch，运行时拒绝）`); return; }
+    const isVenc=(funcS==="venc"||funcS==="jpeg");
+    if(funcS==="skel"){ skelCnt++; if(!p.hasSkel) add("err",keyLine(s,"func"),`[${name}] func=skel 但 ${p.name} 无 SKEL 组件`); }
+    if(funcS==="ives"){ ivesCnt++; if(!p.hasIves) add("err",keyLine(s,"func"),`[${name}] func=ives 但 ${p.name} 无 IVES 组件`); }
+
+    const codecS=str(name,"codec",chn===0?"h265":"h264");
+    if(!["h264","h265","jpeg","mjpeg"].includes(codecS)) add("err",keyLine(s,"codec"),`[${name}] codec=${codecS} 非法（h264/h265/jpeg/mjpeg，运行时拒绝）`);
+    const isJpeg=(funcS==="jpeg"||codecS==="jpeg"||codecS==="mjpeg");
+
+    // 几何默认值（与 com_cfg_paths_parse 一致）
+    const sd=snsDims[sensor]||{w:0,h:0};
+    let defW=1280, defH=720, defFps=10;
+    if(isVenc){ defW=sd.w; defH=sd.h; defFps=30; }
+    else if(funcS==="ives"){ defW=256; defH=128; defFps=5; }
+    const w=num(name,"width",defW), h=num(name,"height",defH);
+    let fps=num(name,"fps",defFps);
+    if(isJpeg && num(name,"fps",0)===0) fps=1;      // 运行时对 JPEG 缺省 fps 强制 1
+    if(!w||!h||!fps) add("err",s.line,`[${name}] 几何/帧率无效 ${w}×${h}@${fps}（运行时拒绝）`);
+    if(w>(p.chnMaxW[chn]||0)) add("err",keyLine(s,"width"),`[${name}] width=${w} 超过 chn${chn} 缩放上限 ${p.chnMaxW[chn]}（运行时拒绝）`);
+    if(h>p.grpHeight) add("err",keyLine(s,"height"),`[${name}] height=${h} 超过 ${p.grpHeight}（运行时拒绝）`);
+    if(grpChn[grp+"_"+chn]) add("err",keyLine(s,"ivpsChn"),`[${name}] 重复占用 grp${grp}/chn${chn}（运行时拒绝）`);
+    else grpChn[grp+"_"+chn]=1;
+
+    const sclType=str(name,"sclType","bilinear");
+    if(!["bilinear","phase","polyphase"].includes(sclType)) add("err",keyLine(s,"sclType"),`[${name}] sclType=${sclType} 非法（bilinear/phase/polyphase，运行时拒绝）`);
+    else if(sclType!=="bilinear" && !(p.phaseChnMask&(1<<chn)))
+      add("err",keyLine(s,"sclType"),`[${name}] chn${chn} 无多相位缩放（${p.phaseChnMask?"仅 chn "+phaseList(p):p.name+" 无多相位通道"}，运行时拒绝）`);
+
+    const lmode=str(name,"linkMode","lowmem");
+    if(!["lowmem","offline"].includes(lmode)) add("warn",keyLine(s,"linkMode"),`[${name}] linkMode=${lmode} 不是 lowmem/offline，运行时会按 lowmem 处理`);
+    if(lmode==="lowmem" && !p.lowmemLink && num(name,"link",isVenc?1:0)) add("warn",keyLine(s,"linkMode"),`[${name}] link=1 + linkMode=lowmem 但 ${p.name} 无低内存 HSK 链接（建议 offline）`);
+
+    // crop
+    let crop=null;
+    if(s.keys["crop"]!==undefined){
+      const parts=String(s.keys["crop"]).split(",").map(x=>parseInt(x,10));
+      if(parts.length===4&&parts.every(x=>!isNaN(x))) crop=parts;
+      else add("warn",keyLine(s,"crop"),`[${name}] crop=${s.keys["crop"]} 不是 4 个整数，运行时忽略 crop`);
+    } else if(s.keys["cropX"]!==undefined){
+      crop=[num(name,"cropX",0),num(name,"cropY",0),num(name,"cropW",0),num(name,"cropH",0)];
+    }
+    if(crop){
+      if(chn!==0) add("err",keyLine(s,"crop"),`[${name}] crop 仅 chn0 支持（运行时拒绝）`);
+      if(!crop[2]||!crop[3]||((crop[0]|crop[1]|crop[2]|crop[3])&1))
+        add("err",keyLine(s,"crop"),`[${name}] crop=${crop.join(",")} 需 2 像素对齐且 W/H 非 0（运行时拒绝）`);
+      else if(sd.w&&sd.h&&(crop[0]+crop[2]>sd.w||crop[1]+crop[3]>sd.h))
+        add("err",keyLine(s,"crop"),`[${name}] crop=${crop.join(",")} 超出 sensor ${sd.w}×${sd.h}（运行时拒绝）`);
+    }
+
+    // FBC / 平台实测限制
+    const fbc=num(name,"fbc",(isVenc||funcS==="stitch")?1:0);
+    if(fbc && !p.fbcAllowed) add("err",keyLine(s,"fbc"),`[${name}] fbc=1 但 ${p.name} 实测断 IVPS→VENC 链路（VENC 0 帧），必须 fbc=0`);
+    if(isVenc&&isJpeg&&p.jpegFbc===false&&fbc) add("info",keyLine(s,"fbc"),`[${name}] ${p.name} 的 MJPEG 编码器不吃 FBC 输入，media_cfg 运行时会强制 fbc=0`);
+    if(p.vinLossy && isVenc && !fbc){
+      const fits=(iniHasSkel&&w<=1280&&h<=720)||(iniHasIves&&w<=640&&h<=360);
+      if(!fits) add("err",keyLine(s,"fbc"),`[${name}] fbc=0 的 ${w}×${h} 没有未压缩池可落（${p.name} 源池 LOSSY）：需 fbc=1，或输出 ≤720p 且存在 skel path / ≤360p 且存在 ives path`);
+    }
+    if(p.pathPoolFromSensor && sd.w && sd.h && (w>sd.w||h>sd.h)){
+      const kb=Math.round(w*h*1.5/1024);
+      add("info",keyLine(s,"width"),`[${name}] 输出 ${w}×${h} 大于 sensor ${sd.w}×${sd.h}：media_cfg 会追加未压缩公共池约 ${fmtKB(kb*6)}（6×${kb}KB）`);
+    }
+
+    // venc 通道
+    let vc=-1;
+    if(isVenc){
+      const q=num(name,"qfactor",70);
+      if(isJpeg&&(q<1||q>99)) add("err",keyLine(s,"qfactor"),`[${name}] qfactor=${q} 超出 1..99（运行时拒绝）`);
+      const br=num(name,"bitrate",4096);
+      if(!isJpeg&&br===0) add("err",keyLine(s,"bitrate"),`[${name}] H.26x 的 bitrate=0（运行时拒绝）`);
+      const codecName=isJpeg?"jpeg":codecS;
+      if(!p.codecs.includes(codecName)) add("err",keyLine(s,"codec"),`[${name}] codec=${codecName} 但 ${p.name} 不支持（${p.codecs.join("/")}）`);
+
+      const cls=isJpeg?2:1;
+      const explicit=s.keys["vencChn"]!==undefined;
+      vc=num(name,"vencChn",-1);
+      if(!explicit||vc<0){
+        vc=-1;
+        for(let c=0;c<25;c++){
+          const base=Math.floor(c/2)*2, a=vencClass[base], b=base+1<25?vencClass[base+1]:0;
+          if(!vencClass[c]&&(!a||a===cls)&&(!b||b===cls)){ vc=c; break; }
+        }
+        if(vc<0) add("err",s.line,`[${name}] 自动分配 vencChn 失败（25 个通道全被占用）`);
+        else add("info",keyLine(s,"vencChn")||s.line,`[${name}] 未写 vencChn，运行时自动分配为 ${vc}`);
+      } else if(vc>=25){
+        add("err",keyLine(s,"vencChn"),`[${name}] vencChn=${vc} 越界（0..24，APP_VENC_CHN_NUM=25；运行时拒绝）`);
+        vc=-1;
+      }
+      if(vc>=0){
+        if(vencUsed[vc]) add("err",keyLine(s,"vencChn")||s.line,`[${name}] vencChn=${vc} 与前面的 path 重复（运行时拒绝）`);
+        vencUsed[vc]=1; vencClass[vc]=cls;
+        // com_rtsp_init：RTSP 会话号直接用 vencChn，>= RTSP_MAX_CHN_NUM(16) 时整个 RTSP 初始化失败；
+        // data-driven 下所有编码通道都会入会话（[pathN] 的 rtsp 键没有消费者）。
+        if(vc>=16) add("err",keyLine(s,"vencChn")||s.line,`[${name}] vencChn=${vc} ≥ RTSP_MAX_CHN_NUM(16)：所有编码通道都会进 RTSP（rtsp 键暂不生效），com_rtsp_init 直接失败`);
+      }
+    }
+
+    recs.push({name,line:s.line,sensor,grp,chn,func:funcS,isVenc,isJpeg,w,h,fps,fbc,
+               link:num(name,"link",isVenc?1:0),lmode,
+               osd:num(name,"osd",(isVenc&&chn===0)?1:0),vgp:num(name,"vgp",0),inplace:num(name,"inplace",0),
+               cascade:num(name,"cascade",0),vc,crop});
+  });
+
+  // IVPS 每组 src fps 取 [sensor_top] sync_fps（缺省 30），FRC 按 声明src:dst 换算；
+  // sensor 实际帧率低于声明值时所有 dst fps 按 实际/声明 缩减（实测 AX615 dual：mis20s1 1080p ≈25.8fps、
+  // sc438hai 2688×1520 17~27fps，声明 30fps@15 的 path 实际只有约 12.9fps）。
+  const syncFpsIni=num("sensor_top","sync_fps",0);
+  if(pathCnt>0 && recs.some(r=>r.isVenc)){
+    if(syncFpsIni===0)
+      add("info",lineOf("sensor_top","sync_mode")||0,"未写 sync_fps：IVPS grp 的 src fps 按 30 计算，sensor 实际帧率低于 30 时 path 输出 fps 按 实际/30 缩减（sensor 声明帧率与 sync_fps 一致才能得到准确的 dst fps）");
+    else if(syncFpsIni!==30)
+      add("info",lineOf("sensor_top","sync_fps"),`sync_fps=${syncFpsIni} 同时写进 sensor 属性并作为 IVPS grp 的 src fps：path fps 按 ${syncFpsIni} 换算，sensor 驱动需支持该帧率`);
+  }
+
+  // skel/ives 数量上限
+  if(skelCnt>p.maxSkelPath) add("err",0,`共有 ${skelCnt} 条 func=skel，超过 ${p.name} 上限 ${p.maxSkelPath}`);
+  if(ivesCnt>p.maxIvesPath) add("err",0,`共有 ${ivesCnt} 条 func=ives，超过 ${p.name} 上限 ${p.maxIvesPath}`);
+  if(pathCnt>16) add("err",0,`启用 ${pathCnt} 条 path，超过 APP_MAX_PATH_NUM=16`);
+
+  // 每组：chn 连续、cascade 依赖、缩放来源、filter 预算
+  for(const [g,arr] of Object.entries(recs.reduce((m,r)=>{ (m[r.grp]=m[r.grp]||[]).push(r); return m; },{}))){
+    const chns=arr.map(r=>r.chn).sort((a,b)=>a-b);
+    const uniq=[...new Set(chns)];
+    const sns=[...new Set(arr.map(r=>r.sensor))];
+    if(sns.length>1) add("warn",arr[0].line,`grp${g} 内 path 使用不同 sensor（${sns.join("/")}）：media_cfg 只取第一条 path 的 sensor 作为该 grp 的 VIN 源，其余被忽略`);
+    for(let i=0;i<uniq.length;i++) if(uniq[i]!==i){
+      add("err",arr[0].line,`grp${g} 的 IVPS 通道必须从 0 连续，缺少 chn${i}（运行时拒绝）`);
+      break;
+    }
+    arr.forEach(r=>{
+      if(r.chn===0) return;
+      const prev=arr.find(o=>o.chn===r.chn-1);
+      if(r.cascade&&!prev) add("err",r.line,`[${r.name}] cascade=1 但 grp${g} chn${r.chn-1} 未启用（运行时拒绝）`);
+      const sd=snsDims[r.sensor]||{w:0,h:0};
+      const srcW=r.cascade&&prev?prev.w:sd.w, srcH=r.cascade&&prev?prev.h:sd.h;
+      if(srcW&&srcH&&(r.w>srcW||r.h>srcH))
+        add("err",r.line,`[${r.name}] 非 chn0 输出 ${r.w}×${r.h} 超过${r.cascade?"上一通道":" grp 输入"} ${srcW}×${srcH}（仅 chn0 可放大，运行时拒绝）`);
+    });
+    if(p.maxFiltersPerGrp){
+      const vgp=arr.filter(r=>r.chn!==0&&(num(r.name,"osd",(r.isVenc&&r.chn===0)?1:0)||num(r.name,"vgp",0)||num(r.name,"inplace",0))).length;
+      const total=1+uniq.length+vgp;
+      if(total>p.maxFiltersPerGrp) add("err",arr[0].line,`grp${g} filter 实例 ${total} 超过 ${p.name} 每组上限 ${p.maxFiltersPerGrp}（GDC+${uniq.length}×SCL+${vgp}×VGP），实测多出的 VGP 通道 0 帧`);
+    }
+    if(p.maxIvsOutChn&&uniq.length>p.maxIvsOutChn)
+      add("err",arr[0].line,`grp${g} 有 ${uniq.length} 条 path，超过 ${p.name} 单组上限 ${p.maxIvsOutChn}`);
+  }
+
+  // VENC 2 通道一组不能混 H.26x 与 JPEG
+  for(let c=0;c+1<25;c+=2)
+    if(vencClass[c]&&vencClass[c+1]&&vencClass[c]!==vencClass[c+1])
+      add("err",0,`vencChn ${c}/${c+1} 同一编码器组混用 JPEG 与 H.26x（运行时 AX_VENC_CreateChn 拒绝）`);
+
+  // media_cfg_path_lowmem：同 grp 同一源引擎只保留一个 HSK 环（VGP/非 VGP 各一个），后一条回落 offline；
+  // 非 chn0 的 VGP 环只接 MJPEG，H.26x 也回落 offline。
+  if(p.lowmemLink){
+    const isVgp=r=>r.chn!==0&&!!(r.osd||r.vgp||r.inplace);
+    recs.forEach((r,i)=>{
+      if(!r.isVenc || !r.link || r.lmode!=="lowmem") return;
+      if(isVgp(r)&&!r.isJpeg){ add("info",r.line,`[${r.name}] linkMode=lowmem 但 chn${r.chn} 走 VGP 且 codec 不是 MJPEG：VGP 环只接 MJPEG，media_cfg 会回落到 offline`); return; }
+      const prev=recs.slice(0,i).find(o=>o.isVenc&&o.link&&o.lmode==="lowmem"&&o.grp===r.grp&&isVgp(o)===isVgp(r));
+      if(prev) add("info",r.line,`[${r.name}] 与 [${prev.name}] 同 grp${r.grp} 抢同一个 HSK 环：media_cfg 只给较早的 path，这条回落到 offline`);
+    });
+  }
+
+  // [pathN] 的 rtsp/record 键当前只解析、未接入输出（media_cfg 没有消费者）
+  if(recs.some(r=>r.isVenc))
+    add("info",0,"[pathN] 的 rtsp/record 键当前只解析、未接入输出：media_cfg_uvc_init 默认 u32RtspChnCnt=可流化通道数，所有编码通道（H.26x/MJPEG）都会加入 RTSP 会话");
+
+  add("info",0,"浏览器只能校验 ini 结构与平台能力；sensor .so、tuning bin、公共池与板端 CMM 需上板确认");
+  return {issues, platform:p, sensorNum};
+}
+
+/* AX615 源池 LOSSY 时，fbc=0 的输出只能落进 skel(≤720p)/ives(≤360p) 的未压缩 tap 池 */
+
+function issueRowsHtml(issues){
+  const order={err:0,warn:1,info:2};
+  const list=issues.slice().sort((a,b)=>(a.line||0)-(b.line||0)||(order[a.level]-order[b.level]));
+  return list.map(it=>`<div class="chk-item ${it.level}" style="margin:4px 0;">${icon(it.level)}${it.line?`<span class="ini-loc">L${it.line}</span> `:" "}${esc(it.text)}</div>`).join("");
+}
+
+function paintIni(result){
+  const el=$("iniChk");
+  const list=result.issues.slice().sort((a,b)=>(a.line||0)-(b.line||0)||(({err:0,warn:1,info:2})[a.level]-({err:0,warn:1,info:2})[b.level]));
+  const errs=list.filter(i=>i.level==="err").length, warns=list.filter(i=>i.level==="warn").length;
+  const head=`<div class="sumline">
+      <span class="pill ${errs?"err":"ok"}">${errs} 错误</span>
+      <span class="pill ${warns?"warn":"ok"}">${warns} 告警</span>
+      <span class="pill">${list.length-errs-warns} 提示</span>
+      <span class="pill">模板平台 ${result.platform.name}</span>
+    </div>`;
+  el.innerHTML = head + (list.length
+    ? issueRowsHtml(result.issues)
+    : `<div class="chk-item ok">${icon("ok")} 未发现结构性问题</div>`);
+  return result;
+}
+
+/* 同一份 ini 分别按三个平台校验：格式相同，能力/实测限制不同 */
+function paintIniMulti(text){
+  const el=$("iniChk");
+  const results=["ax615","ax650","ax637"].map(k=>({key:k, r:validateIni(text,k)}));
+  const rows=results.map(({r})=>{
+    const errs=r.issues.filter(i=>i.level==="err").length;
+    const warns=r.issues.filter(i=>i.level==="warn").length;
+    const first=r.issues.find(i=>i.level==="err")||r.issues.find(i=>i.level==="warn");
+    const cls=errs?"err":(warns?"warn":"ok");
+    const verdict=errs?"不可运行":(warns?"可运行（有告警）":"可运行");
+    return `<tr class="${errs?"row-err":(warns?"row-warn":"")}">
+      <td><b>${r.platform.name}</b></td>
+      <td><span class="chk-item ${cls}" style="margin:0;padding:2px 8px;">${icon(cls)}${verdict}</span></td>
+      <td class="ini-loc">${errs}</td>
+      <td class="ini-loc">${warns}</td>
+      <td>${first?esc(first.text):"—"}</td>
+    </tr>`;
+  }).join("");
+  const details=results.map(({r})=>{
+    const errs=r.issues.filter(i=>i.level==="err").length;
+    const warns=r.issues.filter(i=>i.level==="warn").length;
+    return `<details class="pathcard"><summary><span class="tag">${r.platform.name}</span><span class="meta">${errs} 错误 / ${warns} 告警</span></summary><div class="body">${issueRowsHtml(r.issues)||`<div class="chk-item ok">未发现结构性问题</div>`}</div></details>`;
+  }).join("");
+  el.innerHTML=`<div class="sumline">
+      <span class="pill">三平台对比 · 同一份 ini</span>
+      <span class="pill">ini 的 [platform] 与实际校验平台不一致时只影响能力判定，不影响格式解析</span>
+    </div>
+    <table class="ptable"><thead><tr><th>平台</th><th>结论</th><th>错误</th><th>告警</th><th>首条问题</th></tr></thead>
+    <tbody>${rows}</tbody></table>
+    <div style="margin-top:10px;">${details}</div>`;
+  return null;
+}
+
+function validateIniText(text){
+  const t=String(text||"").trim();
+  if(!t){ $("iniChk").innerHTML=`<div class="chk-item warn">⚠️ 请先粘贴 ini 内容、选择文件，或点「校验当前生成结果」</div>`; return null; }
+  const mode=$("ini_platform")?$("ini_platform").value:"auto";
+  if(mode==="all") return paintIniMulti(t);
+  /* auto 跟随第 0 步的目标平台：切换平台后同一份 ini 立即按新平台重新校验 */
+  return paintIni(validateIni(t, mode==="auto"?$("platform").value:mode));
+}
+
+/* 把 ini 回填到表单（尽力而为；运行时默认值补全缺失项） */
+function importIni(text){
+  const P=iniParse(text);
+  const S=P.secMap;
+  const first=n=>(S[n]&&S[n][0])||null;
+  const str=(sec,k,def)=>{const s=first(sec); return s&&s.keys[k]!==undefined?s.keys[k]:def;};
+  const num=(sec,k,def)=>{const v=str(sec,k,undefined); if(v===undefined||v==="") return def; const n=parseInt(v,10); return isNaN(n)?def:n;};
+  if(!S.sensor_top){ alert("ini 缺少 [sensor_top]，无法导入"); return; }
+
+  const pf=(str("platform","PLAT_FORM","") || (P.global&&P.global.platform) || "").trim().toLowerCase();
+  if(PLATFORMS[pf]){ $("platform").value=pf; renderCaps(); }
+  $("g_tuning_bin_path").value=str("path","tuning_bin_path",$("g_tuning_bin_path").value);
+  $("g_sns_drv_path").value=str("path","sns_drv_path",$("g_sns_drv_path").value);
+  $("g_ppl_type").value=String(num("ppl_des","ppl_type",0));
+  $("g_sync_mode").value=String(num("sensor_top","sync_mode",0));
+  $("g_sync_fps").value=String(num("sensor_top","sync_fps",0));
+
+  const n=Math.min(Math.max(num("sensor_top","sensor_num",1),1),8);
+  $("sensor_num").value=n;
+  renderSensorPanels();
+  const sensors=[];
+  for(let i=0;i<n;i++){
+    const o={};
+    for(const [,key] of SENSOR_FIELDS){ const s=first("sensor"+i); if(s&&s.keys[key]!==undefined) o[key]=s.keys[key]; }
+    sensors.push(o);
+  }
+  setSensorValues(sensors);
+
+  const p=plat();
+  const secs=Object.keys(S).filter(x=>/^path\d+$/.test(x)).map(x=>[x,+x.slice(4)]).sort((a,b)=>a[1]-b[1]);
+  importHadNoPaths = (secs.length===0);
+  const vencClass=new Array(25).fill(0), used=new Array(25).fill(0);
+  paths=[];
+  secs.forEach(([name])=>{
+    if(num(name,"enable",1)===0) return;
+    const sensor=num(name,"sensor",0), grp=num(name,"ivpsGrp",sensor), chn=num(name,"ivpsChn",paths.length);
+    const funcS=str(name,"func","venc");
+    const isVenc=(funcS==="venc"||funcS==="jpeg");
+    const codecS=str(name,"codec",chn===0?"h265":"h264");
+    const isJpeg=(funcS==="jpeg"||codecS==="jpeg"||codecS==="mjpeg");
+    const sdRaw=[num("sensor"+sensor,"nWidth",2688),num("sensor"+sensor,"nHeight",1520)];
+    let defW=1280, defH=720, defFps=10;
+    if(isVenc){ defW=sdRaw[0]; defH=sdRaw[1]; defFps=30; }
+    else if(funcS==="ives"){ defW=256; defH=128; defFps=5; }
+    let fps=num(name,"fps",defFps);
+    if(isJpeg&&num(name,"fps",0)===0) fps=1;
+
+    const o={...newPath(funcS,sensor),
+      ivpsGrp:grp, ivpsChn:chn, width:num(name,"width",defW), height:num(name,"height",defH), fps,
+      link:num(name,"link",isVenc?1:0), linkMode:str(name,"linkMode","lowmem"),
+      osd:num(name,"osd",(isVenc&&chn===0)?1:0), fbc:num(name,"fbc",(isVenc||funcS==="stitch")?1:0),
+      vgp:num(name,"vgp",0), inplace:num(name,"inplace",0), cascade:num(name,"cascade",0),
+      sclType:(str(name,"sclType","bilinear")==="bilinear")?"bilinear":"phase",
+      crop:(str(name,"crop","")!==""||first(name).keys["cropX"]!==undefined)?1:0,
+    };
+    if(o.crop){
+      let cx,cy,cw,ch;
+      const parts=String(str(name,"crop","")).split(",").map(x=>parseInt(x,10));
+      if(parts.length===4&&parts.every(x=>!isNaN(x))) [cx,cy,cw,ch]=parts;
+      else [cx,cy,cw,ch]=[num(name,"cropX",0),num(name,"cropY",0),num(name,"cropW",0),num(name,"cropH",0)];
+      Object.assign(o,{cropX:cx,cropY:cy,cropW:cw,cropH:ch});
+    }
+    if(isVenc){
+      Object.assign(o,{func:"venc", codec:isJpeg?"jpeg":codecS,
+        rc:num(name,"rc",1), bitrate:num(name,"bitrate",4096), gop:num(name,"gop",fps),
+        qfactor:num(name,"qfactor",70), rtsp:num(name,"rtsp",isJpeg?0:1), record:num(name,"record",0)});
+      let vc=num(name,"vencChn",-1);
+      const cls=isJpeg?2:1;
+      if(vc<0){
+        for(let c=0;c<25;c++){
+          const base=Math.floor(c/2)*2, a=vencClass[base], b=base+1<25?vencClass[base+1]:0;
+          if(!vencClass[c]&&(!a||a===cls)&&(!b||b===cls)){ vc=c; break; }
+        }
+      }
+      if(vc<0) vc=0;
+      used[vc]=1; vencClass[vc]=cls;
+      o.vencChn=vc;
+    }
+    paths.push(o);
+  });
+
+  renderPaths();
+  checkAndGen();
+  $("iniIn").value=text;
+  validateIniText(text);
+  $("iniChk").scrollIntoView?.({behavior:"smooth",block:"nearest"});
+}
+
+/* ============================ 事件 ============================ */
+function checkAndGen(){
+  readAllPaths();
+  updateCardMeta();
+  const issues=collectIssues(plat());
+  paintCheck(issues);
+  checkAll();
+  renderPathDetails(issues);
+  updateStatus(issues);
+  updateAddMenu();
+  const ini=paths.length?buildIni():"";
+  $("out").value=ini;
+}
+/* 改参数不重建卡片（会丢输入焦点），只同步标题行，保证摘要与当前拓扑一致 */
+function updateCardMeta(){
+  paths.forEach((p,idx)=>{
+    const card=$(`pathcard${idx}`); if(!card) return;
+    const meta=card.querySelector("summary .meta");
+    if(meta) meta.textContent=`${p.func} · sensor${p.sensor} · grp${p.ivpsGrp}/chn${p.ivpsChn} · ${p.width}×${p.height}@${p.fps}`;
+  });
+}
+
+/* 顶部状态条：任何表单改动（增删 path、改参数、切平台）都会刷新 */
+function updateStatus(issues){
+  const el=$("liveStatus"); if (!el) return;
+  const p=plat();
+  const errs=issues.filter(it=>it.level==="err").length;
+  const warns=issues.filter(it=>it.level==="warn").length;
+  const rtsp=paths.filter(o=>o.func==="venc" && o.rtsp).length;
+  const empty=!paths.length;
+  const cls=empty?"":(errs?"sb-err":(warns?"sb-warn":"sb-ok"));
+  const msg=empty?"空白配置：导入 ini 或添加 path"+(errs?`，${errs} 处错误`:""):(errs?`${errs} 处错误`:(warns?`${warns} 处告警，其余通过`:"校验通过"));
+  el.innerHTML =
+    `<span class="sb-pill">${p.name}</span>`+
+    `<span>path <b>${paths.length}</b> 条</span>`+
+    `<span>sensor <b>${currentSensors}</b> 路</span>`+
+    `<span>RTSP <b>${rtsp}</b> 路</span>`+
+    `<span class="${cls}">${icon(empty?"info":(errs?"err":(warns?"warn":"ok")))} <b>${msg}</b></span>`+
+    (lastImportName?`<span>已导入 <b>${lastImportName}</b></span>`:"")+
+    `<span class="hint" style="margin-left:auto">新增/删除/修改 path 会实时重绘拓扑与第 3 步详情</span>`;
+}
+
+/* ============================ 添加 path（按类型） ============================
+ * 「+ 添加 path」展开菜单，按 kind 预填一套可直接上板的默认值：
+ *   main  = sensor 全尺寸主码流（vencChn 自动挑未占用的编码通道）
+ *   sub   = 半分辨率子码流；jpeg = 1280×720 MJPEG；skel/ives 只挂 grp0（SDK 只建一条）
+ * grp/chn 取「第一个有空 chn 的 grp」，保证每 grp 的 chn 从 0 连续。 */
+/* vencChn 按「编码器对」分配：同一对 (2k,2k+1) 不能混 H.26x 与 JPEG/MJPEG
+ * （AX_VENC_CreateChn 拒绝；com_cfg 也校验），返回 -1 表示没有可用的编码通道对。 */
+function allocVencChn(codec, skipIdx){
+  const cls=(codec==="jpeg")?2:1;
+  const used=new Map();
+  paths.filter((o,i)=>o.func==="venc" && i!==skipIdx).forEach(o=>used.set(o.vencChn, o.codec==="jpeg"?2:1));
+  for (let c=0;c<16;c++){
+    if (used.has(c)) continue;
+    const base=c-(c%2), a=used.get(base), b=used.get(base+1);
+    if ((a&&a!==cls)||(b&&b!==cls)) continue;
+    return c;
+  }
+  return -1;
+}
+/* func 从 skel/ives/user 改成 venc 时，vencChn 还是占位值，可能与其他编码 path 撞车；
+ * 撞车就自动换一个未被占用的编码器对，避免生成一份会被 AX_VENC_CreateChn 拒绝的 ini。 */
+function fixVencChnOnFuncChange(idx){
+  const codecEl=$(`p${idx}_codec`), vcEl=$(`p${idx}_vencChn`);
+  if (!vcEl) return;
+  const codec=codecEl?codecEl.value:"h265";
+  const cur=parseInt(vcEl.value,10);
+  const clash=paths.some((o,i)=>i!==idx && o.func==="venc" && o.vencChn===cur);
+  if (!clash) return;
+  const vc=allocVencChn(codec, idx);
+  if (vc>=0) vcEl.value=vc;
+}
+function grpChnUsed(g,c){ return paths.some(o=>o.ivpsGrp===g && o.ivpsChn===c); }
+/* AX615 每组 filter 实例预算：GDC(1) + 每通道 SCL + 带 osd/vgp/inplace 的通道各 1 个 VGP。
+ * 返回还能再加几条 path（平台无该限制时返回 99）。 */
+function grpRoom(g){
+  const p=plat(); if (!p.maxFiltersPerGrp) return 99;
+  const here=paths.filter(o=>o.ivpsGrp===g);
+  const used=1+here.length+here.filter(o=>o.osd||o.vgp||o.inplace).length;
+  return p.maxFiltersPerGrp-used;
+}
+function firstFreeChn(g){
+  for (let c=0;c<plat().maxChnPerGrp;c++) if (!grpChnUsed(g,c)) return c;
+  return -1;
+}
+function pickGrpForNewPath(kind){
+  const p=plat();
+  const maxG=Math.max(1,Math.min(currentSensors,p.maxGrp));
+  const usable=g=>firstFreeChn(g)>=0 && grpRoom(g)>=1;
+  if (kind==="skel"||kind==="ives") return usable(0) ? 0 : -1;   // SKEL/IVES 只挂 grp0
+  // 主码流优先落「空 grp 的 chn0」（一个 grp 一个主码流）；子码流/MJPEG 优先搭在已有主码流的 grp
+  if (kind==="main"){
+    for (let g=0;g<maxG;g++) if (usable(g) && !grpChnUsed(g,0) && !paths.some(o=>o.ivpsGrp===g)) return g;
+    for (let g=0;g<maxG;g++) if (usable(g) && !grpChnUsed(g,0)) return g;
+  } else if (kind==="sub"||kind==="jpeg"){
+    for (let g=0;g<maxG;g++) if (usable(g) && grpChnUsed(g,0) && firstFreeChn(g)>0) return g;
+  }
+  for (let g=0;g<maxG;g++) if (usable(g)) return g;
+  return -1;
+}
+function addPathOfKind(kind){
+  const p=plat();
+  const forceG0=(kind==="skel"||kind==="ives");
+  if (kind==="skel" && !p.hasSkel){ alert(`${p.name} 没有 SKEL 组件，不能添加 func=skel`); return; }
+  if (kind==="ives" && !p.hasIves){ alert(`${p.name} 没有 IVES 组件，不能添加 func=ives`); return; }
+  const g=pickGrpForNewPath(kind);
+  if (g<0){
+    alert(forceG0
+      ? `func=${kind} 只能挂在 grp0，且 grp0 已无可用的 chn/filter 预算（${p.maxChnPerGrp} chn${p.maxFiltersPerGrp?", GDC+SCL+VGP≤"+p.maxFiltersPerGrp:""}）；先删除一条 path 或增加 sensor`
+      : `没有可用的 grp/chn（${Math.min(currentSensors,p.maxGrp)} grp × ${p.maxChnPerGrp} chn${p.maxFiltersPerGrp?"，每组 filter ≤"+p.maxFiltersPerGrp:""}）；先删除一条 path 或增加 sensor`);
+    return;
+  }
+
+  const c=(kind==="main" && !grpChnUsed(g,0)) ? 0 : firstFreeChn(g);
+  const si=Math.min(g, currentSensors-1);
+  const s=readSensor(si);
+  const nw=Math.min(+s.nWidth||p.grpWidth, p.grpWidth);
+  const nh=Math.min(+s.nHeight||p.grpHeight, p.grpHeight);
+  const capW=p.chnMaxW[c]||nw;
+  const np=newPath("venc", si);
+  np.ivpsGrp=g; np.ivpsChn=c;
+
+  if (kind==="main"){
+    const codec=p.codecs.includes("h265")?"h265":(p.codecs[0]||"h264");
+    const vc=allocVencChn(codec);
+    if (vc<0){ alert("vencChn 已用尽（<16，且 2 通道一组的编码器不能混 H.26x 与 JPEG）；先删除一条编码 path"); return; }
+    Object.assign(np,{width:Math.min(nw,capW), height:Math.min(nh,p.grpHeight), fps:30,
+      vencChn:vc, codec, bitrate:4096, gop:30, osd:(c===0?1:0), rtsp:1, record:0});
+  } else if (kind==="sub"){
+    const codec=p.codecs.includes("h264")?"h264":(p.codecs[0]||"h264");
+    const vc=allocVencChn(codec);
+    if (vc<0){ alert("vencChn 已用尽（<16，且 2 通道一组的编码器不能混 H.26x 与 JPEG）；先删除一条编码 path"); return; }
+    Object.assign(np,{width:Math.min(Math.round(nw/2),capW), height:Math.min(Math.round(nh/2),p.grpHeight), fps:15,
+      vencChn:vc, codec, bitrate:2048, gop:15, osd:0, rtsp:1});
+  } else if (kind==="jpeg"){
+    const vc=allocVencChn("jpeg");
+    if (vc<0){ alert("vencChn 已用尽（<16，且 2 通道一组的编码器不能混 H.26x 与 JPEG）；先删除一条编码 path"); return; }
+    Object.assign(np,{width:Math.min(1280,capW), height:Math.min(720,p.grpHeight), fps:15,
+      vencChn:vc, codec:"jpeg", bitrate:4096, gop:15, osd:0, rtsp:1});
+  } else if (kind==="skel"){
+    Object.assign(np,{func:"skel", width:Math.min(1280,capW), height:Math.min(720,p.grpHeight), fps:10,
+      link:0, osd:0, fbc:0, rtsp:0});
+  } else if (kind==="ives"){
+    Object.assign(np,{func:"ives", width:Math.min(640,capW), height:Math.min(360,p.grpHeight), fps:5,
+      link:0, osd:0, fbc:0, rtsp:0});
+  } else if (kind==="user"){
+    Object.assign(np,{func:"user", width:Math.min(640,capW), height:Math.min(360,p.grpHeight), fps:10,
+      link:0, osd:0, fbc:0, rtsp:0});
+  } else {  // stitch
+    Object.assign(np,{func:"stitch", width:Math.min(nw,capW), height:Math.min(nh,p.grpHeight), fps:30,
+      link:0, osd:0, fbc:0, rtsp:0});
+  }
+
+  // 平台兜底：尺寸/编码器/FBC/filter 预算
+  np.width=Math.min(np.width||capW, capW);
+  np.height=Math.min(np.height||nh, p.grpHeight);
+  if (np.func==="venc"){
+    if (!p.codecs.includes(np.codec)) np.codec=p.codecs[0]||"h264";
+    np.fbc = p.fbcAllowed ? 1 : 0;
+    if (np.codec==="jpeg" && p.jpegFbc===false) np.fbc=0;
+  }
+  // OSD 会多占一个 VGP filter 实例；预算不足时关掉，避免一加就是错误拓扑
+  if (np.osd && grpRoom(g)<2) np.osd=0;
+  paths.push(np);
+  closeAddMenu();
+  renderPaths(); checkAndGen();
+}
+function addPathMenu(){
+  const btn=$("add_path"), m=$("add_menu");
+  if (!btn||!m) return;
+  m.classList.toggle("open");
+  btn.setAttribute("aria-expanded", m.classList.contains("open")?"true":"false");
+  updateAddMenu();
+}
+function closeAddMenu(){ const m=$("add_menu"); if (m) m.classList.remove("open"); }
+/* 平台不支持 / grp0 已满的类型置灰（SKEL/IVES 只挂在 grp0） */
+function updateAddMenu(){
+  const p=plat();
+  const g0full=firstFreeChn(0)<0;
+  const set=(id,off,tip)=>{ const b=$(id); if(!b) return; b.disabled=!!off; b.title=off?(tip||""):""; };
+  set("add_skel", !p.hasSkel||g0full, !p.hasSkel?`${p.name} 无 SKEL 组件`:"grp0 chn 已占满");
+  set("add_ives", !p.hasIves||g0full, !p.hasIves?`${p.name} 无 IVES 组件`:"grp0 chn 已占满");
+}
+function dupPath(){ if(!paths.length){ addPathOfKind("main"); return; } const src={...paths[paths.length-1]}; paths.push(src); renderPaths(); checkAndGen(); }
+
+/* 新建空白配置：1 路 sensor（占位 1920×1080）+ 一条主码流，清空导入的 ini */
+function newConfig(){
+  lastImportName="";
+  importHadNoPaths=false;
+  const ta=$("iniIn"); if (ta) ta.value="";
+  const ic=$("iniChk"); if (ic) ic.innerHTML='<span class="hint">已新建空白配置（sensor 参数为占位值 1920×1080，请按实际模组填写）；在第 3 步用「+ 添加 path」逐条搭拓扑。</span>';
+  $("sensor_num").value=1;
+  renderSensorPanels();
+  setSensorValues([{}]);
+  paths=[];
+  renderPaths();
+  checkAndGen();
+  const lc=$("liveStatus"); if (lc) lc.scrollIntoView?.({behavior:"smooth",block:"nearest"});
+}
+
+/* ============================ 随机拓扑生成 ============================
+ * 生成“可直接上板”的 data-driven 拓扑：每 sensor 一个 IVPS grp，chn0 恒为 venc 主码流，
+ * 其余 chn 随机分配 func（venc 子码流 / skel / ives）。规则对齐 com_cfg_paths_finalize：
+ *   - 每 grp 的 chn 从 0 连续；skel/ives 只落在 grp0（SDK 只建一条 SKEL/IVES 通道，按 grp 索引）；
+ *   - 每条 path 的 width ≤ 该 chn 的平台缩放上限（chnMaxW）；非 chn0 不放大（≤ sensor native）；
+ *   - vencChn 唯一；codec 取平台支持项（含 jpeg = MJPEG 多帧流）；同组 (chn/2) 的 codec 保持一致；fbc 仅 chn0 在允许平台随机；
+ *   - AX615 每组 filter 实例 ≤ maxFiltersPerGrp（GDC+每通道SCL+非chn0的VGP），超预算自动关该通道 osd；
+ *   - AX615 源池 LOSSY：fbc=0 输出需落进未压缩 SKEL(720p)/IVES(360p) tap 池，装不下（如 1080p）强制 fbc=1。
+ * 纯函数，供按钮与无头批生成（window.__randomTopology）共用。 */
+const RES_MAIN = [[3840,2160],[1920,1080],[1280,720]];
+const RES_SUB  = [[1280,720],[640,360]];
+const RES_SKEL = [1280,720];
+const RES_IVES = [640,360];
+const FPS_MAIN = [15,30];
+const FPS_SUB  = [10,15,30];
+const FPS_SKEL = [10,15];
+const FPS_IVES = [5,10];
+const BR_LIST  = [2048,4096,6144,8192];
+
+const ri = (rng,lo,hi)=> lo + Math.floor(rng()*(hi-lo+1));
+const rp = (rng,a)=> a[ri(rng,0,a.length-1)];
+
+function makeVenc(g,c,s,vencChn,w,h,fps,codec,rng) {
+  return {...newPath("venc",s), ivpsGrp:g, ivpsChn:c, vencChn, width:w, height:h, fps,
+    codec, bitrate:rp(rng,BR_LIST), gop:fps, rc:1,
+    link:1, linkMode:"offline", osd:ri(rng,0,1), fbc:0, rtsp:1, record:0,
+    vgp:0, inplace:0, cascade:0, sclType:"bilinear", crop:0};
+}
+function makeTap(g,c,s,f,w,h,fps,rng) {
+  return {...newPath(f,s), ivpsGrp:g, ivpsChn:c, width:w, height:h, fps,
+    link:0, linkMode:"offline", osd:0, fbc:0, rtsp:0, record:0,
+    vgp:0, inplace:0, cascade:0, sclType:"bilinear", crop:0};
+}
+
+function randomTopology(p, nativeW, nativeH, sensorNum, rng) {
+  rng = rng || Math.random;
+  const paths = [];
+  const codecs = (p.codecs||[]).slice(); if (!codecs.length) codecs.push("h264");
+  // VENC 以 2 通道为一组，同组不能混用 H26x 与 JPEG/MJPEG：按组固定 codec
+  const pairCodec = [];
+  const codecFor = (chn)=>{ const k=Math.floor(chn/2); if (!pairCodec[k]) pairCodec[k]=rp(rng,codecs); return pairCodec[k]; };
+  const nw = Math.min(nativeW||p.grpWidth, p.grpWidth);
+  const nh = Math.min(nativeH||p.grpHeight, p.grpHeight);
+  let vencChn = 0, skelUsed = false, ivesUsed = false;
+
+  for (let g=0; g<sensorNum && paths.length<16 && vencChn<16; g++) {
+    // chn0 = 主码流（唯一允许放大，但仍限 native 以内）
+    const main = RES_MAIN.filter(([w,h])=> w<=p.chnMaxW[0] && w<=nw && h<=nh && h<=p.grpHeight);
+    const [w0,h0] = rp(rng, main.length ? main : [[nw,nh]]);
+    const fps0 = rp(rng,FPS_MAIN);
+    const c0 = vencChn++;
+    paths.push(makeVenc(g,0,g,c0,w0,h0,fps0,codecFor(c0),rng));
+
+    // 追加子通道：venc 子码流 / skel / ives（skel、ives 仅 grp0 且各一条）
+    const maxExtra = Math.min(p.maxChnPerGrp-1, 3, (p.maxIvsOutChn||99)-1);
+    const extra = ri(rng,0,maxExtra);
+    for (let c=1; c<=extra && paths.length<16; c++) {
+      const opts = ["venc"];
+      if (g===0 && p.hasSkel && !skelUsed) opts.push("skel");
+      if (g===0 && p.hasIves && !ivesUsed) opts.push("ives");
+      const f = rp(rng,opts);
+      if (f==="venc") {
+        if (vencChn>=16) break;               // RTSP_MAX_CHN_NUM=16：>=16 的编码通道进不了 RTSP
+        const sub = RES_SUB.filter(([w,h])=> w<=(p.chnMaxW[c]||0) && w<=nw && h<=nh && h<=p.grpHeight);
+        if (!sub.length) break;               // 该 chn 缩放上限装不下任何子码流（继续会留下 chn 空洞）
+        const [w,h] = rp(rng,sub);
+        const c1 = vencChn++;
+        paths.push(makeVenc(g,c,g,c1,w,h,rp(rng,FPS_SUB),codecFor(c1),rng));
+      } else if (f==="skel") {
+        skelUsed = true;
+        paths.push(makeTap(g,c,g,"skel",RES_SKEL[0],RES_SKEL[1],rp(rng,FPS_SKEL),rng));
+      } else {
+        ivesUsed = true;
+        paths.push(makeTap(g,c,g,"ives",RES_IVES[0],RES_IVES[1],rp(rng,FPS_IVES),rng));
+      }
+    }
+  }
+
+  // AX615 每组 filter 实例上限：GDC(1) + 每通道 SCL + 非 chn0 的 VGP(每带 osd/vgp/inplace 的通道 1 个)
+  // 实测第 6 个 filter（4 通道组再加 VGP）起不来，VGP InCnt≈0、下游 VENC 0 帧；超预算就关掉该通道 osd。
+  if (p.maxFiltersPerGrp) {
+    const used = {};   // grp -> 已用 filter 数（先计 GDC + 每通道 SCL）
+    paths.forEach(pt=>{ used[pt.ivpsGrp] = (used[pt.ivpsGrp]||1) + 1; });
+    paths.forEach(pt=>{
+      if (pt.ivpsChn===0 || !(pt.osd || pt.vgp || pt.inplace)) return;
+      if ((used[pt.ivpsGrp]||0) + 1 > p.maxFiltersPerGrp) { pt.osd=0; pt.vgp=0; pt.inplace=0; }
+      else used[pt.ivpsGrp] = (used[pt.ivpsGrp]||0) + 1;
+    });
+  }
+
+  // fbc：仅 chn0 主码流在允许平台随机 0/1（子码流保持 0，与已验证配置一致）
+  paths.forEach(pt=>{ if (pt.func==="venc" && pt.ivpsChn===0 && p.fbcAllowed) pt.fbc = ri(rng,0,1); });
+
+  // AX615 源池是 LOSSY 压缩的：fbc=0 输出只能落进未压缩的 SKEL(720p)/IVES(360p) tap 池，
+  // 否则（如 fbc=0 的 1080p/4K）整组 SCL 无池可分配、OutCnt=0、该组所有通道 0 帧；装不下就强制 fbc=1。
+  if (p.vinLossy) {
+    const hasSkelPool = paths.some(pt=>pt.func==="skel");
+    const hasIvesPool = paths.some(pt=>pt.func==="ives");
+    paths.forEach(pt=>{
+      if (pt.func!=="venc") return;
+      if ((hasSkelPool && pt.width<=1280 && pt.height<=720) ||
+          (hasIvesPool && pt.width<=640  && pt.height<=360)) return;
+      pt.fbc = 1;
+    });
+  }
+  // JPEG/MJPEG 编码器不接受 FBC 输入的平台（AX650）：JPEG 路径的 fbc 必须是 0，
+  // 否则 JPEG 通道拿不到帧、GetStream 一直超时（media_cfg 运行期也会强制置 0）。
+  paths.forEach(pt=>{ if (pt.func==="venc" && pt.codec==="jpeg" && p.jpegFbc===false) pt.fbc = 0; });
+  return paths;
+}
+
+function randomGenerate() {
+  const p = plat();
+  lastImportName="";
+  const saved = [];
+  for (let i=0;i<currentSensors;i++) saved.push(readSensor(i));
+
+  // 每个 grp 一个输入 sensor，sensor 数受 min(maxCamera, maxGrp) 限制
+  const maxSensors = Math.min(p.maxCamera, p.maxGrp);
+  const sensorNum = 1 + Math.floor(Math.random() * maxSensors);
+  $("sensor_num").value = sensorNum;
+  renderSensorPanels();
+  setSensorValues(saved);   // 保留已填写的 sensor 硬件参数；新增路用默认值
+
+  const s0 = readSensor(0);
+  paths = randomTopology(p, +s0.nWidth || p.grpWidth, +s0.nHeight || p.grpHeight, sensorNum, Math.random);
+  renderPaths();
+  checkAndGen();
+}
+window.__randomTopology = randomTopology;   // 无头批生成复用
+
+$("platform").addEventListener("change",()=>{ renderCaps(); renderSensorPanels(); renderPaths(); checkAndGen(); updateAddMenu();
+  if($("iniIn").value.trim()) validateIniText($("iniIn").value); });
+$("apply").addEventListener("click",()=>{ renderSensorPanels(); checkAndGen(); });
+$("copy0").addEventListener("click",copySensor0);
+$("add_path").addEventListener("click",addPathMenu);
+["main","sub","jpeg","skel","ives","user","stitch"].forEach(k=>{
+  const b=$("add_"+k); if (b) b.addEventListener("click",()=>addPathOfKind(k));
+});
+/* 点菜单外部关闭（无头 DOM 环境没有 document.addEventListener，跳过） */
+if (document.addEventListener) {
+  document.addEventListener("click",e=>{
+    const m=$("add_menu"), b=$("add_path");
+    if (!m||!b||!m.classList.contains("open")) return;
+    if (e.target===b || b.contains(e.target) || m.contains(e.target)) return;
+    closeAddMenu();
+  });
+}
+$("dup_path").addEventListener("click",dupPath);
+$("rand_gen").addEventListener("click",randomGenerate);
+$("gen").addEventListener("click",checkAndGen);
+$("dl").addEventListener("click",()=>{
+  const blob=new Blob([buildIni()],{type:"text/plain;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=$("fname").value||"cfg_data_driven.ini"; a.click(); URL.revokeObjectURL(a.href);
+});
+$("cp").addEventListener("click",()=>{ const ta=$("out"); ta.select(); document.execCommand("copy"); alert("已复制到剪贴板"); });
+
+/* ---- 校验 / 导入 ini（第 0 步） ---- */
+$("ini_check").addEventListener("click",()=>validateIniText($("iniIn").value));
+/* 实时校验：输入/粘贴后 250ms 防抖即校验，不必点按钮 */
+let iniValidateTimer=null;
+function scheduleValidateIni(){
+  clearTimeout(iniValidateTimer);
+  const t=$("iniIn").value;
+  if (!t.trim()){
+    $("iniChk").innerHTML='<span class="hint">校验结果会在这里按 错误 / 告警 / 提示 分级显示，并带行号。</span>';
+    return;
+  }
+  iniValidateTimer=setTimeout(()=>validateIniText(t),250);
+}
+$("iniIn").addEventListener("input",scheduleValidateIni);
+const iniPlatSel=$("ini_platform");
+if(iniPlatSel) iniPlatSel.addEventListener("change",()=>{ if($("iniIn").value.trim()) validateIniText($("iniIn").value); });
+$("ini_from_gen").addEventListener("click",()=>{
+  readAllPaths();
+  const t=buildIni();
+  $("iniIn").value=t;
+  validateIniText(t);
+});
+$("ini_import").addEventListener("click",()=>{
+  const t=$("iniIn").value;
+  if(!t.trim()){ alert("请先粘贴 ini 或选择文件"); return; }
+  if(!lastImportName) lastImportName="粘贴的 ini";
+  importIni(t);
+});
+$("new_cfg").addEventListener("click",newConfig);
+$("iniFile").addEventListener("change",e=>{
+  const f=e.target.files&&e.target.files[0];
+  if(!f) return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    lastImportName=f.name;
+    importIni(String(rd.result||""));   // 选文件即导入：填充 path 卡片并重绘拓扑
+  };
+  rd.readAsText(f);
+});
+
+/* ============================ 初始化 ============================ */
+/* 默认空白：没有 ini 时不预置任何 sensor/path 属性，拓扑和生成结果都为空；
+ * 导入 ini 或「+ 添加 path」之后才开始产生内容。 */
+renderCaps();
+$("sensor_num").value=1;
+renderSensorPanels();
+paths=[];
+renderPaths();
+checkAndGen();
+
+/* 步骤导航高亮跟随滚动（无头 DOM 环境没有 querySelectorAll，跳过） */
+(function(){
+  if (typeof document.querySelectorAll !== "function" || !window.addEventListener) return;
+  const links=[...document.querySelectorAll(".stepnav a")];
+  const secs=links.map(a=>document.getElementById(String(a.getAttribute("href")).slice(1)));
+  if (!links.length) return;
+  const mark=()=>{
+    const y=window.scrollY+140;
+    let idx=0;
+    secs.forEach((s,i)=>{ if (s && s.offsetTop<=y) idx=i; });
+    links.forEach((a,i)=>a.classList.toggle("on", i===idx));
+  };
+  window.addEventListener("scroll",mark,{passive:true});
+  mark();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+# PIP 画中画（T2）：主画面 + 小窗 AlphaBlending -> SendFrame
+
+scene: pip
+platform: AX650_emmc
+ppl_type: video
+baseline: media_front_ppl
+
+sensors:
+  skill: sensor-adapt
+  board: AX650_emmc
+  cameras:
+    - {model: og02c10, count: 1}
+  overrides:
+    sync: none
+    sync_fps: 30
+  resolved:
+    base_ini: "data/skills/sensor-adapt/out/og02c10/cfg_og02c10_single_2lan.ini"
+    drivers: ["libsns_og02c10.so"]
+    tuning: ["OG02C10_sdr_t3dnr.bin"]
+    cameras:
+      - {cam: 0, dev: 0, pipe: 0, rx: 0, i2c: -1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+
+vin:
+  pipes:
+    - {id: vin_p0, cam: 0, dev: 0, pipe: 0, func: "single pipe for PIP"}
+  channels:
+    - {id: vin0.0, pipe: vin_p0, chn: 0, size: 1600x1200, fps: 30,
+       fbc: true, compress: lossy4, func: "MAIN -> IVPS g0"}
+
+ivps:
+  groups:
+    - {id: ivps_g0, grp: 0, src_size: 1600x1200, src_fps: 30, func: "main + overlay taps"}
+  channels:
+    - {id: ivps0.0, group: ivps_g0, chn: 0, filter: [SCL], size: 800x600, fps: 30,
+       func: "pip main background (non-link)"}
+    - {id: ivps0.1, group: ivps_g0, chn: 1, filter: [SCL], size: 192x144, fps: 30,
+       func: "pip overlay window (non-link)"}
+
+venc:
+  channels:
+    - {id: venc0, chn: 0, codec: H265, size: 800x600, fps: 30, rc: VBR, bitrate: 2048, gop: 60,
+       func: "PIP output (UNLINK, SendFrame)"}
+
+sw:
+  pip:
+    kind: pip
+    canvas: 800x600
+    overlay: {size: 192x144, pos: [16, 16], alpha: 128}
+
+output:
+  rtsp:
+    enable: true
+    port: 8554
+    streams:
+      - {id: rtsp0, venc: venc0, path: axstream0, audio: false}
+  uvc: {enable: false}
+  file: []
+
+features:
+  - {id: pip, recipe: pip_alpha, params: {main: ivps0.0, overlay: ivps0.1, rect: {x: 16, y: 16}, alpha: 128}}
+
+links:
+  - {from: vin0.0, to: ivps_g0, mode: link}
+  - {from: ivps0.0, to: "sw:pip", mode: frame}
+  - {from: ivps0.1, to: "sw:pip", mode: frame}
+  - {from: "sw:pip", to: venc0, mode: sendframe}
+
+constraints:
+  fps: 30
+  board_verify: true
+  must_not_change: ["src/sdk_hal", "src/common", "data/ini/*/*.ini", "Makefile", "Makefile.dynamic"]
+
+accept:
+  - "axstream0 800x600@30 H.265 可拉流"
+  - "左上角可见 192x144 半透明小窗"
+  - "VENC DropCnt=0，SendFrame 失败 0"
+
+notes:
+  - "PIP 走用户态 AlphaBlendingTdp/Vgp + 非 FBC 画布 + SendFrame"
+  - "两路 IVPS tap 同组不同 chn；主画面与叠加帧分别 GetFrame"
+  - "叠加完成后按 PC-100 清理 dst 帧元数据再送编码"

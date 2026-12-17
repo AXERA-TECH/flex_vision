@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# 临时 ini 安装脚本（放在 <flex_vision>/data/skills/tmp/ppl-create/<scene>/ 下使用）
+#
+# 为什么需要它：Makefile / Makefile.dynamic 是只读的，不允许把场景 ini 加进
+# INSTALL_ETC；data/ini 也是只读基线。新 ini 生成在本目录（tmp/ppl-create/<scene>/），
+# 由本脚本在 `make install` 之后单独拷贝到安装目录。
+# tmp/ 在 .gitignore 中，脚本与 ini 都不进版本库、可随时删除。
+#
+# 用法：
+#   bash install_scene_ini.sh <scene> [dest]
+#     <scene>  场景名，匹配 tmp/ppl-create/<scene>/cfg_<scene>*.ini
+#              （兼容旧布局：回退查找 data/ini/*/cfg_<scene>*.ini）
+#     [dest]   目标目录，默认 $(HOME_PATH)/msp/out/etc（与 make install 的 ROOTFS_TARGET_PATH 一致）
+#
+# 示例：
+#   bash data/skills/tmp/ppl-create/pip_demo/install_scene_ini.sh pip_demo
+set -euo pipefail
+
+SCENE=${1:-}
+DEST=${2:-}
+[ -n "$SCENE" ] || { echo "usage: $0 <scene> [dest]" >&2; exit 2; }
+
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# <flex_vision>/data/skills/tmp/ppl-create/<scene> -> <flex_vision>
+PROJ=${PPL_PROJ_ROOT:-$(cd "$HERE/../../../../.." && pwd)}
+HOME_PATH=$(cd "$PROJ/../../.." && pwd)
+[ -n "$DEST" ] || DEST="$HOME_PATH/msp/out/etc"
+
+TMP_ROOT=${PPL_TMP_ROOT:-"$PROJ/data/skills/tmp/ppl-create"}
+shopt -s nullglob
+files=("$TMP_ROOT/$SCENE"/cfg_"$SCENE"*.ini)
+# Legacy layout: scenes created before the tmp-ini rule keep their ini in data/ini.
+[ ${#files[@]} -gt 0 ] || files=("$PROJ"/data/ini/*/cfg_"$SCENE"*.ini)
+[ ${#files[@]} -gt 0 ] || {
+    echo "ERROR: no $TMP_ROOT/$SCENE/cfg_${SCENE}*.ini (nor legacy data/ini)" >&2
+    exit 1
+}
+
+mkdir -p "$DEST"
+for f in "${files[@]}"; do
+    cp -f "$f" "$DEST"/
+    echo "INSTALL $(basename "$f") -> $DEST"
+done

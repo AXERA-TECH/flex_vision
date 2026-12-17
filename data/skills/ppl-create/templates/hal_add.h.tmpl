@@ -1,0 +1,78 @@
+/**************************************************************************************************
+ * @file    hal_add_{{module}}.h   （声明片段模板）
+ * @brief   media_<name> 场景内的底层能力补充（新的应用路径，而非通用 sdk_hal 封装）。
+ *
+ * 放置位置：把下面的声明写入对应的固定头文件（media_thread_base.h / media_cfg.h），
+ * 实现体写入对应的固定 .c 文件；不要新增 hal_add_*.c（Makefile 不编译它）。
+ *
+ * 为什么放在场景内而不是 src/sdk_hal：
+ *   - 该能力目前仅本场景使用，或现有 sdk_hal 配置/流程不满足本场景需求；
+ *   - 按项目策略，sdk_hal / common 只读，因此新的应用路径被限制在场景目录内。
+ *
+ * 上提建议（同时填写到交付报告）：
+ *   - 建议层：sdk_hal / common
+ *   - 建议 API：<setup/run/release/teardown 的通用形式>
+ *   - 影响场景：<...>
+ *
+ * 资源归属：
+ *   - 本模块只操作自己创建/分配的句柄、通道、VB 池和线程；
+ *   - 复用 sdk_hal 资源时只走其公开接口；不要对同一句柄直接发起 SDK 调用；
+ *   - 独占编号范围：<填写；不得与基线重叠>。
+ *
+ * 并发约束：<同一句柄是否允许多线程调用；是否内部加锁>。
+ **************************************************************************************************/
+#ifndef _HAL_ADD_{{MODULE}}_H_
+#define _HAL_ADD_{{MODULE}}_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include "ax_global_type.h"
+#include <ax_{{module}}_api.h>
+#include "com_define.h"
+
+/** 本模块的句柄（实际类型在 .c 文件中定义）。 */
+typedef AX_VOID *HAL_ADD_{{MODULE}}_HANDLE;
+
+/** setup 参数：由 media_cfg 填充；ini 中缺失的字段使用宏常量。 */
+typedef struct {
+    AX_U32 u32Width;
+    AX_U32 u32Height;
+    AX_U32 u32Fps;
+    /* TODO：按实际能力扩展 */
+} HAL_ADD_{{MODULE}}_ARGS_S;
+
+/**
+ * @brief 创建资源。
+ * @note  失败时内部已完成回滚；不会留下半初始化的句柄。
+ */
+AX_S32 hal_add_{{module}}_setup(const HAL_ADD_{{MODULE}}_ARGS_S *pArgs,
+                                HAL_ADD_{{MODULE}}_HANDLE *phHandle);
+
+/**
+ * @brief 执行一步处理（如有）。
+ * @note  错误码保留 SDK 原始值，不做抹平。
+ */
+AX_S32 hal_add_{{module}}_run(HAL_ADD_{{MODULE}}_HANDLE hHandle,
+                              const AX_VIDEO_FRAME_T *pIn,
+                              AX_VIDEO_FRAME_T *pOut);
+
+/**
+ * @brief 归还 run 产生的资源（如有）。
+ * @note  必须幂等；重复调用不得重复释放。
+ */
+AX_S32 hal_add_{{module}}_release(HAL_ADD_{{MODULE}}_HANDLE hHandle,
+                                  AX_VIDEO_FRAME_T *pFrame);
+
+/**
+ * @brief 销毁资源。
+ * @note  调用前，调用方必须停止所有使用该句柄的线程。
+ */
+AX_S32 hal_add_{{module}}_teardown(HAL_ADD_{{MODULE}}_HANDLE hHandle);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _HAL_ADD_{{MODULE}}_H_ */

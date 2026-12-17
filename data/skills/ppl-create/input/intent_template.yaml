@@ -1,0 +1,69 @@
+# 客户意图卡（推荐入口）
+#
+# 这是 **Agent 生成物的参考模板**，不是让客户手工填的。
+# 客户只需用自然语言回答 input/NL_INTAKE.md 里的 6 个问题；
+# Agent 生成 input/<scene>.yaml 后先复述确认，再进入校验和计划。
+#
+# 只写“想要什么”。编号、IVPS/VENC 通道、ini 键和代码锚点由脚本推导。
+# 能力名查 data/skills/ppl-create/recipes/index.md。
+#
+# 注意：所有 <...> 都是占位符，必须替换；scene 不能包含 <>。
+# 传感器型号示例：og02c10 / os08a20 / imx678 / sc450ai / sc132gs / og05b10
+#
+# 用法：
+#   1. 复制为 input/<scene>.yaml
+#   2. python3 scripts/validate_input.py input/<scene>.yaml
+#   3. python3 scripts/compile_plan.py input/<scene>.yaml
+#   4. 按 out/<scene>/plan.md 执行；T2/T3 先让用户确认
+
+scene: <scene_name>
+platform: AX650_emmc
+ppl_type: video
+baseline: media_front_ppl
+
+# ---------------------------------------------------------------- 传感器
+sensors:
+  skill: sensor-adapt
+  board: AX650_emmc
+  cameras:
+    # model 用真实型号（例如 og02c10），不要保留 <sensor_model>
+    - {model: <sensor_model>, count: <n>}
+  overrides:
+    sync: none                 # none | pwm35 | gpio
+    # MUST come from the requirement, never a default: 30fps and 60fps use different
+    # sdrSettingIndex / sdrDataRate for the same sensor (e.g. OG02C10 30fps=idx0/1499,
+    # 60fps=idx10/799). apply_params.py picks a matching baseline by this value.
+    sync_fps: <required_fps>
+  resolved: {}                 # 不要手填；sensor-adapt 生成后回填
+
+# ---------------------------------------------------------------- 能力（核心）
+# recipe 取值见 recipes/index.md：
+#   crop_vin_dev, scale_ivps, fanout_ivps, vin_venc_direct, sw_sendframe,
+#   grid_compose, jpeg_manual, pip_alpha, ezoom, flash_snap, avs_stitch
+features:
+  - id: <feature_id>
+    recipe: <recipe_id>
+    params: {}                 # 按 recipe 的参数写；没有就留空
+  # - {id: snap, recipe: jpeg_manual}
+  # - {id: zoom, recipe: ezoom, params: {range: [1, 4], cmd: zoom}}
+
+# ---------------------------------------------------------------- 输出
+outputs:
+  - {kind: rtsp, source: <feature_or_venc>, path: axstream0}
+  # kind: rtsp | uvc | file | vo
+
+# ---------------------------------------------------------------- 约束
+constraints:
+  fps: 30
+  board_verify: true
+  must_not_change: ["src/sdk_hal", "src/common", "data/ini/*/*.ini"]
+
+# ---------------------------------------------------------------- 验收
+accept:
+  - "axstream0 可拉流，分辨率/帧率符合预期"
+  - "对应 /proc 计数持续增长，无持续 ERROR"
+
+# ---------------------------------------------------------------- 可选：完整拓扑
+# 如果客户/Agent 已经能写出精确拓扑，可以直接用完整卡字段：
+#   vin / ivps / venc / ai / rgn / sw / links
+# 字段参考 input/requirement.yaml；links 规则见 references/link-matrix.md。

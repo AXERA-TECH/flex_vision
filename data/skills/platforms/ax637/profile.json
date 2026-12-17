@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "platform": "ax637",
+  "display_name": "AX637 / M57",
+  "aliases": [
+    "ax637",
+    "AX637",
+    "m57",
+    "m57h",
+    "ax637_demo_only_emmc"
+  ],
+  "sdk": {
+    "family": "AX637/M57",
+    "build_entry": "build/scripts/config.mk",
+    "build_layout": "platforms"
+  },
+  "build": {
+    "project_keys": [
+      "ax637_demo_only_emmc",
+      "ax637_demo_only_nand",
+      "ax637r_demo_only_emmc",
+      "ax637r_demo_only_nand"
+    ],
+    "default_project": "ax637_demo_only_emmc",
+    "command": "make PLAT=ax637_demo_only_emmc clean all -j$(nproc)",
+    "install_command": "make PLAT=ax637_demo_only_emmc install",
+    "toolchain": "aarch64-none-linux-gnu-",
+    "arch": "arm64",
+    "libc": "glibc",
+    "bits": 64,
+    "out_dir": "msp/out",
+    "binary": "msp/out/bin/flex_vision",
+    "etc_dir": "msp/out/etc"
+  },
+  "runtime": {
+    "bin_dir": "/opt/bin",
+    "etc_dir": "/opt/etc",
+    "lib_paths": [
+      "/opt/lib"
+    ],
+    "kernel_hz": null,
+    "default_host": null,
+    "network": {
+      "transport": "serial",
+      "notes": "板子网络与开发机/NFS 隔离，二进制经串口控制台传输（xz -9e + base64 分块，传完比对 md5）"
+    }
+  },
+  "capabilities": {
+    "skel": false,
+    "ives": false,
+    "stereo": false,
+    "serdes": false,
+    "tcm_sync": false,
+    "vsync_ctrl": false,
+    "imu": false,
+    "venc_h264": true,
+    "venc_h265": false,
+    "venc_jpeg": true,
+    "proc_ax_proc": null,
+    "max_camera": 4,
+    "max_vin_chn": 6,
+    "max_venc_chn": 8
+  },
+  "sensor": {
+    "driver_root": "msp/component/isp_proton/sensor",
+    "driver_layout": "<model>/",
+    "tuning_root": "msp/component/isp_proton/sensor/<model>/params_file/m57h",
+    "aiisp_model_dir": null,
+    "model_suffix": "M57",
+    "ini_encode_convention": "pathN",
+    "ini_encode_sections": [
+      "[path0]",
+      "[path1]",
+      "[path2]"
+    ],
+    "known_sensors": [
+      "imx273",
+      "mis20s1",
+      "os04a10",
+      "os12d40",
+      "og02c1b",
+      "og05b10",
+      "sc132gs",
+      "ox08b40",
+      "ox03j10",
+      "ox01g10"
+    ]
+  },
+  "smoke": {
+    "ini": "cfg_imx273_8lan_path.ini",
+    "expected_streams": "单 path H.264 1440x1080@60 -> axstream0",
+    "expected_logs": [
+      "media_flow_setup done"
+    ],
+    "board_note": "串口，串口每次租约重新取，不要写死地址"
+  },
+  "quirks": [
+    "VENC 不接受 H.265，冒烟用 H.264",
+    "无 SKEL / IVES / Stereo / GDC Work / TCM / PWM sync，相关能力编译为空实现",
+    "IMX273 为 8-lane sub-LVDS；Dev 收 packed RAW10，Pipe 用 RAW16 私有池",
+    "AX_VENC_STREAM_T 带调用方 pack 数组，跨 ring 的帧会返回多个 pack，需要拼接",
+    "ADV-based IVPS 在 out-fifo=0 时会卡住，linked/unlinked 的 fifo depth 都保持 4",
+    "VPP 上采样输出依赖 VB 池块大小；超过 sensor 几何的 [pathN] 输出需单独的非压缩池"
+  ],
+  "open_questions": [
+    "内核 CONFIG_HZ 未实测（device.py 会自动实测）",
+    "是否提供 /proc/ax_proc 采集项未验证（proc_ax_proc=null）"
+  ],
+  "constraints": {
+    "vin_to_venc_link": {
+      "supported": "unknown",
+      "compress": "NONE",
+      "level": 0,
+      "level_range_8bit": [
+        1,
+        8
+      ],
+      "level_range_10bit": [
+        1,
+        10
+      ],
+      "stride_align": 256,
+      "verified_with": "",
+      "evidence": "platform default NONE/0; no VIN->VENC direct-link evidence on this tree"
+    },
+    "vb_pool": {
+      "vin_chn_source": "common_pool",
+      "venc_in_fifo_depth": null,
+      "skel_queue_depth": null,
+      "safety_per_camera": null,
+      "verified_with": "",
+      "evidence": "not measured; derive from IVPS/VPP rules in platform-constraints.ax637.md"
+    },
+    "nt": {
+      "present": true
+    }
+  }
+}

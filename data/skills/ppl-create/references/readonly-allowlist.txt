@@ -1,0 +1,13 @@
+# 只读层例外登记（受控回灌）
+#
+# 每行一个路径，后面用 # 写原因。示例：
+#   src/sdk_hal/sdk_hal_sensor.c  # VIN FBC 输入要求 stride 256（P-38）
+#   src/sdk_hal/sdk_hal_ivps.c    # 暴露 IVPS 通道 crop（P-33）
+#
+# 规则：
+#   1. 只有无法在 L2 解决、且已在 ppl_design.md 的 backport_requests 登记的改动才允许写在这里；
+#   2. verify_change.sh 对登记项报 WARN，对未登记项报 FAIL；
+#   3. 交付报告第 7 节必须列出每个登记项的影响面和验证方法；
+#   4. 回灌应单独提交、单独验证，不要和场景代码混在一起。
+#
+# 本文件默认没有登记项。

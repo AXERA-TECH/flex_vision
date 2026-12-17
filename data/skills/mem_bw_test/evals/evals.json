@@ -1,0 +1,29 @@
+{
+  "skill_name": "ax650_mem_bw_test",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "板子 x.x.x.x 上跑着 8 路 1600x1200@30，帮我统计一下 DDR 带宽和内存占用",
+      "expected_output": "10 个 1 秒采样点；各通道平均 KB/s 与波动；总带宽约 9.1 GB/s、波动 <1%、占峰值约 55%；CMM 约 1086MB、OS used 约 375MB、合计约 1461MB",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "给 AX650 做 DDR 选型，需要测一下当前场景的内存和带宽数据",
+      "expected_output": "先确认板子 IP 和 DDR 频率；按 bw_period=1000 采 10 点；输出带宽表、CMM 按模块汇总、OS used，并给出总占用",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "用 ax_perf_monitor 采 10 秒带宽，算出各模块平均和总带宽",
+      "expected_output": "加载 /soc/ko/ax_perf_monitor.ko bw_period=1000 record_points=10；采完 rmmod；输出各通道平均、波动 (max-min)/avg 和总带宽",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "这块是 AX650A 的板子，帮我确认它是几颗 DDR，并算出 DDR 总内存的峰值带宽和可用带宽",
+      "expected_output": "读 0x450F084（如 0x00030103 → bit[1:0]=3 → 两颗）；按 4266MT/s×32bit×2÷8 = 34128MB/s（34.13GB/s，33.33GiB/s）；可用带宽 ×0.55 = 18770MB/s（18.77GB/s）；若单颗则 17064MB/s（17.06GB/s / 16.66GiB/s）",
+      "files": []
+    }
+  ]
+}

@@ -1,0 +1,166 @@
+# PPL 意图卡：源分辨率宫格拼接 + 直连编码混合场景
+#
+# 需求来源：客户口头描述（2026-11-20）
+# 1) 1 路 cam 出 1 个 VIN 通道（chn0）
+# 2) 由 ini 指定前 N 路作为拼接源，其余 cam 不参与拼接
+# 3) 拼接通路使用源分辨率，不缩放
+# 4) 拼接使用 IVPS；引擎与压缩格式见 ppl_design.md 的评估结论
+# 5) 拼接源不单独出码流，合成一路画布后再编码
+# 6) 非拼接 cam 直接 link 到 VENC，使用 FBC 压缩编码
+
+scene: grid_native
+platform: AX650_emmc
+ppl_type: video
+baseline: media_front_ppl
+
+# ---------------------------------------------------------------- 传感器
+sensors:
+  skill: sensor-adapt
+  board: AX650_emmc
+  cameras:
+    - {model: og02c10, count: 8}
+  overrides:
+    sync: pwm35
+    sync_fps: 60
+  # 复用现有 8 摄 ini 的 dev/pipe/rx/mclk 映射，不另跑 sensor-adapt
+  # 来源：data/ini/ax650/cfg_og02c10_8cam_2lan.ini（RX mapping 0..7 -> 0..7，mclk = i/2）
+  resolved:
+    base_ini: data/ini/ax650/cfg_og02c10_8cam_2lan.ini
+    source: reuse-existing-8cam
+    cameras:
+      - {cam: 0, dev: 0, pipe: 0, rx: 0, mclk: 0, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+      - {cam: 1, dev: 1, pipe: 1, rx: 1, mclk: 0, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+      - {cam: 2, dev: 2, pipe: 2, rx: 2, mclk: 1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+      - {cam: 3, dev: 3, pipe: 3, rx: 3, mclk: 1, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+      - {cam: 4, dev: 4, pipe: 4, rx: 4, mclk: 2, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+      - {cam: 5, dev: 5, pipe: 5, rx: 5, mclk: 2, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+      - {cam: 6, dev: 6, pipe: 6, rx: 6, mclk: 3, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+      - {cam: 7, dev: 7, pipe: 7, rx: 7, mclk: 3, w: 1600, h: 1200, fps: 30, raw: 10, lanes: 2}
+
+# ---------------------------------------------------------------- VIN
+# 每路 cam 一个 pipe + chn0；拼接源与直连源都从 chn0 取
+vin:
+  pipes:
+    - {id: vin0, cam: 0, dev: 0, pipe: 0}
+    - {id: vin1, cam: 1, dev: 1, pipe: 1}
+    - {id: vin2, cam: 2, dev: 2, pipe: 2}
+    - {id: vin3, cam: 3, dev: 3, pipe: 3}
+    - {id: vin4, cam: 4, dev: 4, pipe: 4}
+    - {id: vin5, cam: 5, dev: 5, pipe: 5}
+    - {id: vin6, cam: 6, dev: 6, pipe: 6}
+    - {id: vin7, cam: 7, dev: 7, pipe: 7}
+  channels:
+    - {id: vin0.0, pipe: vin0, chn: 0, fps: 30, fbc: lossy}
+    - {id: vin1.0, pipe: vin1, chn: 0, fps: 30, fbc: lossy}
+    - {id: vin2.0, pipe: vin2, chn: 0, fps: 30, fbc: lossy}
+    - {id: vin3.0, pipe: vin3, chn: 0, fps: 30, fbc: lossy}
+    - {id: vin4.0, pipe: vin4, chn: 0, fps: 30, fbc: lossy}
+    - {id: vin5.0, pipe: vin5, chn: 0, fps: 30, fbc: lossy}
+    - {id: vin6.0, pipe: vin6, chn: 0, fps: 30, fbc: lossy}
+    - {id: vin7.0, pipe: vin7, chn: 0, fps: 30, fbc: lossy}
+
+# ---------------------------------------------------------------- IVPS（仅拼接源）
+# cam0..3 各建一个 group，chn0 输出源分辨率（不缩放）、非 FBC、非 link，供 composer 取帧
+ivps:
+  groups:
+    - {id: ivps0, grp: 0, src_size: 1600x1200}
+    - {id: ivps1, grp: 1, src_size: 1600x1200}
+    - {id: ivps2, grp: 2, src_size: 1600x1200}
+    - {id: ivps3, grp: 3, src_size: 1600x1200}
+  channels:
+    - {id: ivps0.0, group: ivps0, chn: 0, filter: [], size: 1600x1200, fps: 30,
+       role: grid_tap, fbc: none}
+    - {id: ivps1.0, group: ivps1, chn: 0, filter: [], size: 1600x1200, fps: 30,
+       role: grid_tap, fbc: none}
+    - {id: ivps2.0, group: ivps2, chn: 0, filter: [], size: 1600x1200, fps: 30,
+       role: grid_tap, fbc: none}
+    - {id: ivps3.0, group: ivps3, chn: 0, filter: [], size: 1600x1200, fps: 30,
+       role: grid_tap, fbc: none}
+
+# ---------------------------------------------------------------- 软件合成
+# 画布 = 源宽 × 4 列，源高 × 1 行；tiles 数 = 实际拼接源数（P-18）
+sw:
+  grid:
+    kind: grid
+    layout: 1x4
+    columns: 4
+    rows: 1
+    tile_size: 1600x1200
+    canvas: 6400x1200
+    tiles: 4
+    # 与 ini [multiGrideDisplay] grideSource / grideLine / grideRow 对应
+    sources: 4
+    ini_override: true
+
+# ---------------------------------------------------------------- 编码
+# venc0..3：非拼接 cam4..7 直连编码（源分辨率，FBC 输入）
+# venc4：画布编码（UNLINK + sendframe，画布非 FBC）
+venc:
+  channels:
+    - {id: venc_cam4, chn: 0, codec: H265, size: 1600x1200, fps: 30, rc: CBR,
+       bitrate: 8192, gop: 60, fbc: lossy, func: main}
+    - {id: venc_cam5, chn: 1, codec: H265, size: 1600x1200, fps: 30, rc: CBR,
+       bitrate: 8192, gop: 60, fbc: lossy, func: main}
+    - {id: venc_cam6, chn: 2, codec: H265, size: 1600x1200, fps: 30, rc: CBR,
+       bitrate: 8192, gop: 60, fbc: lossy, func: main}
+    - {id: venc_cam7, chn: 3, codec: H265, size: 1600x1200, fps: 30, rc: CBR,
+       bitrate: 8192, gop: 60, fbc: lossy, func: main}
+    - {id: venc_grid, chn: 4, codec: H265, size: 6400x1200, fps: 30, rc: CBR,
+       bitrate: 16384, gop: 60, fbc: none, func: grid}
+
+# ---------------------------------------------------------------- 输出
+output:
+  rtsp:
+    enable: true
+    port: 8554
+    streams:
+      - {id: rtsp0, venc: venc_cam4, path: axstream0}
+      - {id: rtsp1, venc: venc_cam5, path: axstream1}
+      - {id: rtsp2, venc: venc_cam6, path: axstream2}
+      - {id: rtsp3, venc: venc_cam7, path: axstream3}
+      - {id: rtsp4, venc: venc_grid, path: axstream4}
+
+# ---------------------------------------------------------------- 链路
+# 拼接组：VIN chn0 ->(link) IVPS grp，IVPS chn0 ->(frame) composer
+# 直连组：VIN chn0 ->(link) VENC
+# 画布：composer ->(sendframe) VENC[4]
+links:
+  - {from: vin0.0, to: ivps0, mode: link}
+  - {from: vin1.0, to: ivps1, mode: link}
+  - {from: vin2.0, to: ivps2, mode: link}
+  - {from: vin3.0, to: ivps3, mode: link}
+
+  - {from: ivps0.0, to: "sw:grid", mode: frame}
+  - {from: ivps1.0, to: "sw:grid", mode: frame}
+  - {from: ivps2.0, to: "sw:grid", mode: frame}
+  - {from: ivps3.0, to: "sw:grid", mode: frame}
+
+  - {from: vin4.0, to: venc_cam4, mode: link}
+  - {from: vin5.0, to: venc_cam5, mode: link}
+  - {from: vin6.0, to: venc_cam6, mode: link}
+  - {from: vin7.0, to: venc_cam7, mode: link}
+
+  - {from: "sw:grid", to: venc_grid, mode: sendframe}
+
+# ---------------------------------------------------------------- 约束
+constraints:
+  fps: 60
+  board_verify: true
+  # 帧率/编码参数由 ini 外部指定，意图卡里的值只作为 ini 计划初值
+  ini_authoritative: ["Sensor.sensor_num", "sync_mode", "sync_fps",
+                      "multiGrideDisplay.grideLine", "multiGrideDisplay.grideRow",
+                      "multiGrideDisplay.grideSource", "Encode.*"]
+  must_not_change: ["src/sdk_hal", "src/common", "data/ini/*/*.ini"]
+
+# ---------------------------------------------------------------- 验收
+accept:
+  - "axstream0..3 各 1600x1200@30 可拉流，画面正常"
+  - "axstream4 画布 6400x1200@30 可拉流，4 格内容与 cam0..3 对应"
+  - "VIN/IVPS/VENC proc 计数持续增长，InFrmDrop=0、LostCnt=0、VENC DropCnt=0"
+  - "切换 ini 的 grideSource 后，参与拼接的 cam 数量随之变化，其余路仍独立出流"
+
+notes:
+  - "拼接源不单独出码流：cam0..3 只有画布流，没有独立 VENC 通道"
+  - "非拼接 cam 走 VIN chn0 -> VENC 硬件 link，前置条件是 FBC LOSSY4 + VIN stride 256 + 尺寸一致（I-08）"
+  - "画布必须非 FBC（I-14），FBC 画布会导致 VENC 不出流或码率暴涨"
+  - "段位制：本卡为 T1/T2 混合，需要用户确认 plan 后再改码"

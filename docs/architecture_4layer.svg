@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1220" viewBox="0 0 1600 1220">
+  <defs>
+    <style>
+      .title { font: 700 28px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #0f172a; }
+      .subtitle { font: 400 14px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #64748b; }
+      .lvpill { font: 700 17px Arial,"Microsoft YaHei",sans-serif; fill: #ffffff; }
+      .lvtitle { font: 700 16px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #1e293b; }
+      .lvsub { font: 400 12px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #64748b; }
+      .boxtitle { font: 700 14px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #1e293b; }
+      .boxsub { font: 400 11.5px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #475569; }
+      .footer { font: 500 12px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #475569; }
+      .arrowlabel { font: 500 10.5px "Microsoft YaHei","PingFang SC",Arial,sans-serif; fill: #94a3b8; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1600" height="1220" fill="#ffffff"/>
+
+  <!-- header -->
+  <text x="50" y="42" class="title">flex_vision 四层架构与代码组织图</text>
+  <text x="50" y="68" class="subtitle">同一套 L1 / L2 / L4 代码覆盖 AX615 / AX650 / AX637 · 平台差异收敛到 L3 HAL 与 platform_caps · 数据驱动 [pathN] 拓扑</text>
+
+  <!-- ================= L1 ================= -->
+  <rect x="40" y="100" width="1520" height="100" rx="18" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.8"/>
+  <rect x="60" y="116" width="70" height="32" rx="16" fill="#2563eb"/>
+  <text x="95" y="138" text-anchor="middle" class="lvpill">L1</text>
+  <text x="142" y="134" class="lvtitle">进程入口</text>
+  <text x="142" y="154" class="lvsub">src/main.c</text>
+  <text x="142" y="176" class="lvsub">三平台代码一致</text>
+
+  <rect x="320" y="116" width="500" height="64" rx="12" fill="#ffffff" stroke="#60a5fa" stroke-width="1.8"/>
+  <text x="570" y="142" text-anchor="middle" class="boxtitle">src/main.c</text>
+  <text x="570" y="164" text-anchor="middle" class="boxsub">命令行参数 -p &lt;ini&gt; / -c &lt;cmd&gt; / -h · 信号与生命周期 · 调用 media_flow_setup() / teardown()</text>
+
+  <rect x="850" y="116" width="680" height="64" rx="12" fill="#dbeafe" stroke="#bfdbfe" stroke-width="1.4"/>
+  <text x="1190" y="142" text-anchor="middle" class="boxtitle">对外接口</text>
+  <text x="1190" y="164" text-anchor="middle" class="boxsub">可执行文件 flex_vision · 运行态 CMD（status / switch_* / 抓拍） · 日志 / 状态输出 · 配置文件 -p</text>
+
+  <!-- gap arrow L1 -> L2 -->
+  <line x1="290" y1="202" x2="290" y2="219" stroke="#64748b" stroke-width="2.4" marker-end="url(#arrow)"/>
+  <text x="302" y="216" class="arrowlabel">调用</text>
+
+  <!-- ================= L2 ================= -->
+  <rect x="40" y="225" width="1520" height="210" rx="18" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.8"/>
+  <rect x="60" y="241" width="70" height="32" rx="16" fill="#0d9488"/>
+  <text x="95" y="263" text-anchor="middle" class="lvpill">L2</text>
+  <text x="142" y="259" class="lvtitle">场景层</text>
+  <text x="142" y="279" class="lvsub">src/media_&lt;scene&gt;/</text>
+  <text x="142" y="299" class="lvsub">当前 media_front_ppl</text>
+  <text x="142" y="319" class="lvsub">三平台代码一致</text>
+
+  <!-- L2 row 1 -->
+  <rect x="320" y="238" width="285" height="62" rx="11" fill="#ffffff" stroke="#14b8a6" stroke-width="1.6"/>
+  <text x="462" y="258" text-anchor="middle" class="boxtitle">media_cfg.c / .h</text>
+  <text x="462" y="276" text-anchor="middle" class="boxsub">INI → VB 池 / Sensor / IVPS</text>
+  <text x="462" y="292" text-anchor="middle" class="boxsub">VENC / RGN / Grid / Link 资源规划</text>
+
+  <rect x="620" y="238" width="285" height="62" rx="11" fill="#ffffff" stroke="#14b8a6" stroke-width="1.6"/>
+  <text x="762" y="258" text-anchor="middle" class="boxtitle">media_flow.c / .h</text>
+  <text x="762" y="276" text-anchor="middle" class="boxsub">setup / teardown 阶段编排</text>
+  <text x="762" y="292" text-anchor="middle" class="boxsub">TSF 准备 · Link 注册 · 异常回滚</text>
+
+  <rect x="920" y="238" width="285" height="62" rx="11" fill="#ffffff" stroke="#14b8a6" stroke-width="1.6"/>
+  <text x="1062" y="258" text-anchor="middle" class="boxtitle">media_thread_base.c / .h</text>
+  <text x="1062" y="276" text-anchor="middle" class="boxsub">VENC / JPEG / SKEL / IVES</text>
+  <text x="1062" y="292" text-anchor="middle" class="boxsub">Grid / RGN / Audio 采集与分发线程</text>
+
+  <rect x="1220" y="238" width="310" height="62" rx="11" fill="#ffffff" stroke="#14b8a6" stroke-width="1.6"/>
+  <text x="1375" y="258" text-anchor="middle" class="boxtitle">media_cmd.c / .h</text>
+  <text x="1375" y="276" text-anchor="middle" class="boxsub">运行态 CMD 服务</text>
+  <text x="1375" y="292" text-anchor="middle" class="boxsub">status / switch_* / capjpeg / dumpjpeg</text>
+
+  <!-- L2 row 2 -->
+  <rect x="320" y="312" width="285" height="62" rx="11" fill="#ffffff" stroke="#14b8a6" stroke-width="1.6"/>
+  <text x="462" y="332" text-anchor="middle" class="boxtitle">media_imu.c / .h</text>
+  <text x="462" y="350" text-anchor="middle" class="boxsub">IMU 采样与统计线程</text>
+  <text x="462" y="366" text-anchor="middle" class="boxsub">内核驱动直连，不经过 IVPS</text>
+
+  <rect x="620" y="312" width="285" height="62" rx="11" fill="#ffffff" stroke="#14b8a6" stroke-width="1.6"/>
+  <text x="762" y="332" text-anchor="middle" class="boxtitle">media_stereo.c / .h</text>
+  <text x="762" y="350" text-anchor="middle" class="boxsub">Stereo Depth 深度推理线程</text>
+  <text x="762" y="366" text-anchor="middle" class="boxsub">VIN 取帧 → GDC → NPU（AX650）</text>
+
+  <rect x="920" y="312" width="285" height="62" rx="11" fill="#ffffff" stroke="#14b8a6" stroke-width="1.6"/>
+  <text x="1062" y="332" text-anchor="middle" class="boxtitle">media_tsync.c / .h</text>
+  <text x="1062" y="350" text-anchor="middle" class="boxsub">AX TSF 无线同步线程</text>
+  <text x="1062" y="366" text-anchor="middle" class="boxsub">驱动 /dev/ax_frame_pulse（AX637）</text>
+
+  <rect x="1220" y="312" width="310" height="62" rx="11" fill="#ecfdf5" stroke="#99f6e4" stroke-width="1.4" stroke-dasharray="5 3"/>
+  <text x="1375" y="332" text-anchor="middle" class="boxtitle">场景约束</text>
+  <text x="1375" y="350" text-anchor="middle" class="boxsub">6 个固定文件 + 可选 sdk_hal_add_*.c/h</text>
+  <text x="1375" y="366" text-anchor="middle" class="boxsub">只 include L3 公共头与 L4，不碰 AX SDK</text>
+
+  <!-- gap arrow L2 -> L3 -->
+  <line x1="290" y1="437" x2="290" y2="454" stroke="#64748b" stroke-width="2.4" marker-end="url(#arrow)"/>
+  <text x="302" y="451" class="arrowlabel">调用 HAL API</text>
+
+  <!-- ================= L3 ================= -->
+  <rect x="40" y="460" width="1520" height="230" rx="18" fill="#eef2ff" stroke="#a5b4fc" stroke-width="1.8"/>
+  <rect x="60" y="476" width="70" height="32" rx="16" fill="#4f46e5"/>
+  <text x="95" y="498" text-anchor="middle" class="lvpill">L3</text>
+  <text x="142" y="494" class="lvtitle">SDK 适配层</text>
+  <text x="142" y="514" class="lvsub">src/sdk_hal/</text>
+  <text x="142" y="534" class="lvsub">唯一直接依赖</text>
+  <text x="142" y="552" class="lvsub">AX SDK 的层</text>
+
+  <!-- L3 public/hal -->
+  <rect x="320" y="478" width="720" height="82" rx="12" fill="#ffffff" stroke="#6366f1" stroke-width="1.8"/>
+  <text x="680" y="503" text-anchor="middle" class="boxtitle">sdk_hal_*.h（公共头，SDK 中性） / sdk_hal_*.c（HAL 实现）</text>
+  <text x="680" y="524" text-anchor="middle" class="boxsub">base · sensor · ivps · venc · skel · ives · rgn · audio · stereo · multigridedisp · serdes · tsync · nt</text>
+  <text x="680" y="544" text-anchor="middle" class="boxsub">对外只暴露 APP_* / SDK_HAL_* 与不透明 handle；HAL 边界把 AX_ERR_* 翻译为 APP_ERR_*</text>
+
+  <!-- platform -->
+  <rect x="1055" y="478" width="475" height="82" rx="12" fill="#e0e7ff" stroke="#818cf8" stroke-width="1.8"/>
+  <text x="1292" y="503" text-anchor="middle" class="boxtitle">platform/&lt;chip&gt;/</text>
+  <text x="1292" y="524" text-anchor="middle" class="boxsub">platform_caps.h：PLAT_HAS_* / PLAT_MAX_* / PLAT_RGN_* / FBC 等</text>
+  <text x="1292" y="544" text-anchor="middle" class="boxsub">platform.mk：源文件 / include / 链接库（AX615 / AX650 / AX637）</text>
+
+  <!-- common_sdk_hal -->
+  <rect x="320" y="576" width="450" height="84" rx="12" fill="#ffffff" stroke="#818cf8" stroke-width="1.6"/>
+  <text x="545" y="601" text-anchor="middle" class="boxtitle">common_sdk_hal/&lt;chip&gt;/</text>
+  <text x="545" y="622" text-anchor="middle" class="boxsub">SDK sample common 层</text>
+  <text x="545" y="642" text-anchor="middle" class="boxsub">common_cam / vin / isp / sys ...</text>
+
+  <!-- AX SDK external -->
+  <rect x="790" y="576" width="740" height="84" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="1.8" stroke-dasharray="7 4"/>
+  <text x="1160" y="601" text-anchor="middle" class="boxtitle">AX SDK / 厂商库（外部依赖，仅 L3 直接链接）</text>
+  <text x="1160" y="622" text-anchor="middle" class="boxsub">libax_sys / mipi / proton / ivps / venc / skel / ives / stereo / engine / audio / lpwm / tsf ...</text>
+  <text x="1160" y="642" text-anchor="middle" class="boxsub">编译宏：PLATFORM_AX615 / PLATFORM_AX650 / PLATFORM_AX637 · 头文件只在 L3 内部出现</text>
+
+  <!-- gap arrow L3 -> L4 -->
+  <line x1="290" y1="692" x2="290" y2="729" stroke="#64748b" stroke-width="2.4" marker-end="url(#arrow)"/>
+  <text x="302" y="718" class="arrowlabel">向下依赖 L4 公共能力</text>
+
+  <!-- ================= L4 ================= -->
+  <rect x="40" y="735" width="1520" height="200" rx="18" fill="#fff7ed" stroke="#fdba74" stroke-width="1.8"/>
+  <rect x="60" y="751" width="70" height="32" rx="16" fill="#ea580c"/>
+  <text x="95" y="773" text-anchor="middle" class="lvpill">L4</text>
+  <text x="142" y="769" class="lvtitle">公共层</text>
+  <text x="142" y="789" class="lvsub">src/common/</text>
+  <text x="142" y="809" class="lvsub">纯 C / POSIX</text>
+  <text x="142" y="829" class="lvsub">与 SDK 完全解耦</text>
+
+  <rect x="320" y="750" width="370" height="68" rx="11" fill="#ffffff" stroke="#fb923c" stroke-width="1.6"/>
+  <text x="505" y="771" text-anchor="middle" class="boxtitle">配置 / 命令 / 基础</text>
+  <text x="505" y="790" text-anchor="middle" class="boxsub">com_cfg_parse · com_cmd / com_cmd_client</text>
+  <text x="505" y="807" text-anchor="middle" class="boxsub">com_path · com_file_opt · com_timer · com_areasize_cal</text>
+
+  <rect x="705" y="750" width="370" height="68" rx="11" fill="#ffffff" stroke="#fb923c" stroke-width="1.6"/>
+  <text x="890" y="771" text-anchor="middle" class="boxtitle">媒体输出</text>
+  <text x="890" y="790" text-anchor="middle" class="boxsub">com_rtsp（com_rtsp_lib / smolrtsp）</text>
+  <text x="890" y="807" text-anchor="middle" class="boxsub">com_uvc / com_uvcg · com_rvl</text>
+
+  <rect x="1090" y="750" width="440" height="68" rx="11" fill="#ffffff" stroke="#fb923c" stroke-width="1.6"/>
+  <text x="1310" y="771" text-anchor="middle" class="boxtitle">设备 / 辅助能力</text>
+  <text x="1310" y="790" text-anchor="middle" class="boxsub">com_hw_adapt · com_hw_map · com_imu_inf / com_imu_display</text>
+  <text x="1310" y="807" text-anchor="middle" class="boxsub">com_bitmap_gen · com_stereo_tool · com_define</text>
+
+  <rect x="320" y="832" width="1210" height="80" rx="11" fill="#fffbeb" stroke="#fed7aa" stroke-width="1.4"/>
+  <text x="345" y="856" class="boxtitle">依赖方向与分层约束</text>
+  <text x="345" y="878" class="boxsub">允许：L1 / L2 / L3 → L4；L2 → L3 公共头；禁止：L4 → L3 / L2 / L1，L3 / L2 反向引用 L1。</text>
+  <text x="345" y="898" class="boxsub">L1 / L2 / L4 不 include AX SDK 头文件、不出现 AX_* 类型；平台差异只在 L3 的 .c、platform_caps.h 与 platform.mk。</text>
+
+  <!-- gap arrow to project org -->
+  <line x1="290" y1="937" x2="290" y2="954" stroke="#64748b" stroke-width="2.4" marker-end="url(#arrow)"/>
+
+  <!-- ================= Engineering organization ================= -->
+  <rect x="40" y="960" width="1520" height="175" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+  <rect x="60" y="976" width="95" height="32" rx="16" fill="#475569"/>
+  <text x="107" y="998" text-anchor="middle" class="lvpill">工程组织</text>
+  <text x="170" y="998" class="lvtitle">构建、数据与工具</text>
+  <text x="170" y="1022" class="lvsub">配置 / 资源按目录组织</text>
+
+  <rect x="320" y="978" width="380" height="60" rx="11" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="510" y="1000" text-anchor="middle" class="boxtitle">Makefile / Makefile.dynamic</text>
+  <text x="510" y="1018" text-anchor="middle" class="boxsub">平台构建布局 · PPL_SCENARIO · install</text>
+  <text x="510" y="1032" text-anchor="middle" class="boxsub">make plist 确认编译型号</text>
+
+  <rect x="715" y="978" width="380" height="60" rx="11" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="905" y="1000" text-anchor="middle" class="boxtitle">data/ini/&lt;chip&gt;/</text>
+  <text x="905" y="1018" text-anchor="middle" class="boxsub">AX615 / AX650 / AX637 参考 INI</text>
+  <text x="905" y="1032" text-anchor="middle" class="boxsub">[pathN] 数据驱动拓扑</text>
+
+  <rect x="1110" y="978" width="420" height="60" rx="11" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="1320" y="1000" text-anchor="middle" class="boxtitle">data/patch/&lt;chip&gt;/</text>
+  <text x="1320" y="1018" text-anchor="middle" class="boxsub">ax_frame_pulse.ko / ax_icm45686.ko</text>
+  <text x="1320" y="1032" text-anchor="middle" class="boxsub">AX TSF 头文件与静态库（libax_tsf_sync.a）</text>
+
+  <rect x="320" y="1050" width="380" height="62" rx="11" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="510" y="1072" text-anchor="middle" class="boxtitle">data/res/ · data/stereo/ · data/sh/</text>
+  <text x="510" y="1090" text-anchor="middle" class="boxsub">logo / 提示音 / G711 等资源</text>
+  <text x="510" y="1106" text-anchor="middle" class="boxsub">自检脚本与静态一致性检查</text>
+
+  <rect x="715" y="1050" width="380" height="62" rx="11" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="905" y="1072" text-anchor="middle" class="boxtitle">data/tools/ini_gen/</text>
+  <text x="905" y="1090" text-anchor="middle" class="boxsub">无依赖离线 INI 生成器</text>
+  <text x="905" y="1106" text-anchor="middle" class="boxsub">path 拓扑编辑 / 三平台校验 / RTSP 工具</text>
+
+  <rect x="1110" y="1050" width="420" height="62" rx="11" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="1320" y="1072" text-anchor="middle" class="boxtitle">data/skills/ · data/test/ · docs/</text>
+  <text x="1320" y="1090" text-anchor="middle" class="boxsub">ppl-create / sensor-adapt / board_ai_test 等</text>
+  <text x="1320" y="1106" text-anchor="middle" class="boxsub">冒烟测试、PPL 链路图、架构图</text>
+
+  <!-- footer -->
+  <rect x="40" y="1150" width="1520" height="50" rx="12" fill="#f1f5f9" stroke="#e2e8f0" stroke-width="1.2"/>
+  <text x="64" y="1172" class="footer">数据流：main（L1）→ media_flow_setup（L2）→ media_cfg_init 资源规划 → sdk_hal_*_setup（L3）→ 启动 VENC / SKEL / IVES / Grid / Stereo / IMU / TSF 线程 → RTSP / UVC 输出</text>
+  <text x="64" y="1191" class="footer">平台扩展入口：src/sdk_hal/platform/&lt;chip&gt;/{platform_caps.h, platform.mk}；新增场景入口：src/media_&lt;scene&gt;/ 或 data/skills/ppl-create</text>
+</svg>

@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "project_root": "msp/sample/flex_vision",
+  "project_root_rel": "../../..",
+  "repo_root": ".",
+  "skill_dir": "data/skills/ppl-create",
+  "git_rev": "b7cd32561cf2dd5657cf65ed596be59d26664b21",
+  "git_branch": "master",
+  "generated_at": "2026-12-14T14:15:25+08:00",
+  "sdk_version": "V2.22.0",
+  "build_state": {
+    "sdk_root": ".",
+    "ready": true,
+    "project": "ax637_demo_only_emmc",
+    "platform": "ax637",
+    "project_built": true,
+    "out_dir": "build/out/ax637_demo_only_emmc",
+    "selected_by": "default",
+    "msp_libs_ready": true,
+    "candidates": [
+      {
+        "project": "ax637_demo_only_emmc",
+        "platform": "ax637",
+        "complete": true,
+        "out_dir": "build/out/ax637_demo_only_emmc",
+        "mtime": 1796010290
+      },
+      {
+        "project": "ax637_demo_only_nand",
+        "platform": "ax637",
+        "complete": true,
+        "out_dir": "build/out/ax637_demo_only_nand",
+        "mtime": 1796185854
+      }
+    ]
+  },
+  "build_surface": {
+    "platform": "ax637",
+    "scene_extra_sources": false,
+    "data_driven_paths": true,
+    "links_ax_engine": true
+  },
+  "limits": {
+    "app_max_camera_num": 8,
+    "media_venc_chn_num": 27,
+    "ax_ivps_max_outchn_num": 6,
+    "ax_rtsp_max_chn_num": 16,
+    "sdk_hal_max_link_num": 32,
+    "ax_ivps_max_grp_num": 16
+  },
+  "read_only": [
+    "src/sdk_hal/",
+    "src/common/",
+    "data/ini/"
+  ]
+}

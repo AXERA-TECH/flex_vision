@@ -1,0 +1,101 @@
+/**************************************************************************************************
+ * @file    hal_add_{{module}}.c   （代码片段模板，不是独立编译单元）
+ * @brief   场景内底层能力实现。参考来源：<absolute path:line>。
+ *
+ * 放置位置（强制）：
+ *   - 把下面的结构体/函数写入场景的 6 个固定 .c 文件之一：线程/取流类 → media_thread_base.c，
+ *     资源/配置/初始化顺序类 → media_cfg.c，命令入口类 → media_cmd.c；
+ *   - 不要新建 hal_add_*.c：Makefile 只编译 6 个固定文件名，新增 .c 不会被编译，
+ *     而修改 Makefile / Makefile.dynamic 属于构建层违规（见 references/layer-rules.md）。
+ *
+ * 实现约束：
+ *   - 只操作本模块创建的资源；
+ *   - 失败路径统一 goto EXIT，并按分配的反序释放；
+ *   - SDK 错误码原样返回（不要抹平预期内的背压）；
+ *   - 不修改 sdk_hal / common。
+ **************************************************************************************************/
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "hal_add_{{module}}.h"
+#include "ax_sys_api.h"
+
+typedef struct {
+    HAL_ADD_{{MODULE}}_ARGS_S stArgs;
+    AX_BOOL                   bInited;
+    /* TODO：handle/channel/pool/thread 上下文 */
+} HAL_ADD_{{MODULE}}_CTX_S;
+
+AX_S32 hal_add_{{module}}_setup(const HAL_ADD_{{MODULE}}_ARGS_S *pArgs,
+                                HAL_ADD_{{MODULE}}_HANDLE *phHandle)
+{
+    HAL_ADD_{{MODULE}}_CTX_S *pCtx = NULL;
+    AX_S32 s32Ret = APP_SUCCESS;
+
+    SAMPLE_CHECK((!pArgs || !phHandle), APP_ERR_POINTER_INVALID);
+    SAMPLE_CHECK((0 == pArgs->u32Width || 0 == pArgs->u32Height), APP_ERR_INVALID_PARAM);
+
+    pCtx = (HAL_ADD_{{MODULE}}_CTX_S *)calloc(1, sizeof(*pCtx));
+    SAMPLE_CHECK((!pCtx), APP_ERR_MALLOC_FAILED);
+    pCtx->stArgs = *pArgs;
+
+    /* TODO：1. 创建句柄/通道
+     *       2. 分配池或内存
+     *       3. 注册回调/线程（如有）
+     * 任一步失败：s32Ret = ...; goto EXIT;
+     */
+
+    pCtx->bInited = AX_TRUE;
+    *phHandle = (HAL_ADD_{{MODULE}}_HANDLE)pCtx;
+    return APP_SUCCESS;
+
+EXIT:
+    /* TODO：按分配的反序释放（与 setup 顺序相反） */
+    if (pCtx) {
+        free(pCtx);
+    }
+    return s32Ret;
+}
+
+AX_S32 hal_add_{{module}}_run(HAL_ADD_{{MODULE}}_HANDLE hHandle,
+                              const AX_VIDEO_FRAME_T *pIn,
+                              AX_VIDEO_FRAME_T *pOut)
+{
+    HAL_ADD_{{MODULE}}_CTX_S *pCtx = (HAL_ADD_{{MODULE}}_CTX_S *)hHandle;
+    AX_S32 s32Ret;
+
+    SAMPLE_CHECK((!pCtx || !pCtx->bInited || !pIn || !pOut), APP_ERR_POINTER_INVALID);
+
+    /* TODO：调用 SDK。示例：
+     * s32Ret = AX_{{MODULE}}_Xxx(...);
+     * if (AX_SUCCESS != s32Ret) {
+     *     APP_LOG_ERR("AX_{{MODULE}}_Xxx failed: 0x%x", s32Ret);
+     *     return s32Ret;   // 保留原始错误码
+     * }
+     */
+    (void)s32Ret;
+    return APP_SUCCESS;
+}
+
+AX_S32 hal_add_{{module}}_release(HAL_ADD_{{MODULE}}_HANDLE hHandle,
+                                  AX_VIDEO_FRAME_T *pFrame)
+{
+    HAL_ADD_{{MODULE}}_CTX_S *pCtx = (HAL_ADD_{{MODULE}}_CTX_S *)hHandle;
+
+    SAMPLE_CHECK((!pCtx || !pFrame), APP_ERR_POINTER_INVALID);
+
+    /* TODO：幂等归还；归还后清除标记，避免重复释放 */
+    return APP_SUCCESS;
+}
+
+AX_S32 hal_add_{{module}}_teardown(HAL_ADD_{{MODULE}}_HANDLE hHandle)
+{
+    HAL_ADD_{{MODULE}}_CTX_S *pCtx = (HAL_ADD_{{MODULE}}_CTX_S *)hHandle;
+
+    SAMPLE_CHECK((!pCtx), APP_ERR_POINTER_INVALID);
+
+    /* TODO：按分配的反序释放；先停线程/回调，再拆句柄和池 */
+    free(pCtx);
+    return APP_SUCCESS;
+}
