@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1460" viewBox="0 0 1600 1460">
+  <defs>
+    <style>
+      .title { font: 700 28px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #0f172a; }
+      .subtitle { font: 400 14px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #64748b; }
+      .platform { font: 700 18px Arial,"Microsoft YaHei",sans-serif; fill: #ffffff; }
+      .ptitle { font: 700 16px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #1e293b; }
+      .chip { font: 600 12px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #334155; }
+      .boxtitle { font: 700 15px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; }
+      .boxsub { font: 400 12px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #475569; }
+      .note { font: 400 13px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #334155; }
+      .note b { font-weight: 700; fill: #0f172a; }
+      .legend { font: 500 12px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #334155; }
+      .footer { font: 500 13px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #475569; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+
+  <!-- background -->
+  <rect x="0" y="0" width="1600" height="1460" fill="#ffffff"/>
+
+  <!-- header -->
+  <text x="50" y="42" class="title">flex_vision Three-Platform PPL Pipeline Topology</text>
+  <text x="50" y="68" class="subtitle">AX650 / AX615 / AX637 share L1/L2/L4 and L3 HAL · Data-driven [pathN] topology · Output RTSP :8554 / UVC</text>
+
+  <!-- color legend -->
+  <g transform="translate(50,78)">
+    <rect x="0" y="0" width="14" height="14" rx="3" fill="#fff7ed" stroke="#f97316" stroke-width="1.5"/>
+    <text x="20" y="12" class="legend">Sensor</text>
+    <rect x="88" y="0" width="14" height="14" rx="3" fill="#fefce8" stroke="#eab308" stroke-width="1.5"/>
+    <text x="108" y="12" class="legend">VIN / ISP</text>
+    <rect x="190" y="0" width="14" height="14" rx="3" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+    <text x="210" y="12" class="legend">IVPS</text>
+    <rect x="268" y="0" width="14" height="14" rx="3" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+    <text x="288" y="12" class="legend">Encode / Output</text>
+    <rect x="396" y="0" width="14" height="14" rx="3" fill="#faf5ff" stroke="#a855f7" stroke-width="1.5"/>
+    <text x="416" y="12" class="legend">Grid / Stitch</text>
+    <rect x="518" y="0" width="14" height="14" rx="3" fill="#f0fdfa" stroke="#14b8a6" stroke-width="1.5"/>
+    <text x="538" y="12" class="legend">AI / NPU</text>
+    <rect x="624" y="0" width="14" height="14" rx="3" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+    <text x="644" y="12" class="legend">User / Auxiliary</text>
+    <rect x="760" y="0" width="14" height="14" rx="3" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 2"/>
+    <text x="780" y="12" class="legend">Unsupported / Stub</text>
+  </g>
+
+  <!-- ================= AX650 panel ================= -->
+  <g>
+    <rect x="30" y="100" width="1540" height="410" rx="20" fill="#f8fbff" stroke="#bfdbfe" stroke-width="1.8"/>
+    <rect x="55" y="116" width="125" height="32" rx="16" fill="#2563eb"/>
+    <text x="117" y="138" text-anchor="middle" class="platform">AX650</text>
+    <text x="198" y="138" class="ptitle">High-performance multi-camera · Full-featured</text>
+    <rect x="1060" y="118" width="105" height="28" rx="14" fill="#dbeafe"/>
+    <text x="1112" y="137" text-anchor="middle" class="chip">8 cameras</text>
+    <rect x="1172" y="118" width="105" height="28" rx="14" fill="#dbeafe"/>
+    <text x="1224" y="137" text-anchor="middle" class="chip">16 VIN</text>
+    <rect x="1284" y="118" width="140" height="28" rx="14" fill="#dbeafe"/>
+    <text x="1354" y="137" text-anchor="middle" class="chip">IVPS 8×5</text>
+    <rect x="1431" y="118" width="110" height="28" rx="14" fill="#dbeafe"/>
+    <text x="1486" y="137" text-anchor="middle" class="chip">64 VENC</text>
+
+    <!-- stages -->
+    <rect x="60" y="182" width="200" height="80" rx="14" fill="#fff7ed" stroke="#f97316" stroke-width="2"/>
+    <text x="160" y="214" text-anchor="middle" class="boxtitle" fill="#9a3412">Sensor ×1..8</text>
+    <text x="160" y="236" text-anchor="middle" class="boxsub">MIPI / SerDes input · SDR / HDR</text>
+
+    <rect x="290" y="182" width="210" height="80" rx="14" fill="#fefce8" stroke="#eab308" stroke-width="2"/>
+    <text x="395" y="214" text-anchor="middle" class="boxtitle" fill="#854d0e">VIN + ISP</text>
+    <text x="395" y="236" text-anchor="middle" class="boxsub">Multi-input · 3DNR/AE/AWB/AF</text>
+
+    <rect x="530" y="182" width="270" height="80" rx="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+    <text x="665" y="212" text-anchor="middle" class="boxtitle" fill="#1e40af">IVPS</text>
+    <text x="665" y="232" text-anchor="middle" class="boxsub">8 grp × 5 chn · 1 grp per camera</text>
+    <text x="665" y="250" text-anchor="middle" class="boxsub">Crop / Scale / OSD / RGN / FBC</text>
+
+    <line x1="262" y1="222" x2="286" y2="222" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <line x1="502" y1="222" x2="526" y2="222" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <line x1="802" y1="222" x2="838" y2="222" stroke="#475569" stroke-width="2.4"/>
+    <line x1="840" y1="179" x2="840" y2="367" stroke="#475569" stroke-width="2.4"/>
+
+    <!-- branches -->
+    <line x1="842" y1="179" x2="871" y2="179" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="875" y="152" width="280" height="54" rx="12" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+    <text x="1015" y="176" text-anchor="middle" class="boxtitle" fill="#065f46">VENC</text>
+    <text x="1015" y="195" text-anchor="middle" class="boxsub">H.264 / H.265 / JPEG / MJPEG · multi-core</text>
+    <line x1="1157" y1="179" x2="1186" y2="179" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="1190" y="152" width="250" height="54" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="2"/>
+    <text x="1315" y="176" text-anchor="middle" class="boxtitle" fill="#166534">RTSP :8554 / UVC</text>
+    <text x="1315" y="195" text-anchor="middle" class="boxsub">axstream&lt;VENC chn&gt;</text>
+
+    <line x1="842" y1="243" x2="871" y2="243" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="875" y="216" width="280" height="54" rx="12" fill="#faf5ff" stroke="#a855f7" stroke-width="2"/>
+    <text x="1015" y="240" text-anchor="middle" class="boxtitle" fill="#6b21a8">Grid / Stitch Canvas</text>
+    <text x="1015" y="259" text-anchor="middle" class="boxsub">stitch tap → multi-tile compose</text>
+    <line x1="1157" y1="243" x2="1186" y2="243" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="1190" y="216" width="250" height="54" rx="12" fill="#faf5ff" stroke="#a855f7" stroke-width="2"/>
+    <text x="1315" y="240" text-anchor="middle" class="boxtitle" fill="#6b21a8">VENC Stitch Channel</text>
+    <text x="1315" y="259" text-anchor="middle" class="boxsub">→ RTSP / UVC</text>
+
+    <line x1="842" y1="307" x2="871" y2="307" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="875" y="280" width="280" height="54" rx="12" fill="#f0fdfa" stroke="#14b8a6" stroke-width="2"/>
+    <text x="1015" y="304" text-anchor="middle" class="boxtitle" fill="#115e59">SKEL / IVES Analysis</text>
+    <text x="1015" y="323" text-anchor="middle" class="boxsub">NPU object / motion detection</text>
+    <line x1="1157" y1="307" x2="1186" y2="307" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="1190" y="280" width="250" height="54" rx="12" fill="#f0fdfa" stroke="#14b8a6" stroke-width="2"/>
+    <text x="1315" y="304" text-anchor="middle" class="boxtitle" fill="#115e59">Analysis Results</text>
+    <text x="1315" y="323" text-anchor="middle" class="boxsub">App thread / report / overlay</text>
+
+    <line x1="842" y1="367" x2="871" y2="367" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="875" y="342" width="280" height="50" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+    <text x="1015" y="365" text-anchor="middle" class="boxtitle" fill="#334155">User-defined tap</text>
+    <text x="1015" y="383" text-anchor="middle" class="boxsub">GetFrame / SendFrame / NPU</text>
+    <line x1="1157" y1="367" x2="1186" y2="367" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="1190" y="342" width="250" height="50" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+    <text x="1315" y="365" text-anchor="middle" class="boxtitle" fill="#334155">Algorithm Output</text>
+    <text x="1315" y="383" text-anchor="middle" class="boxsub">Display / App</text>
+
+    <!-- bottom note -->
+    <rect x="50" y="410" width="1500" height="88" rx="12" fill="#eff6ff" stroke="#dbeafe" stroke-width="1.2"/>
+    <text x="72" y="436" class="note"><tspan font-weight="700" fill="#0f172a">Sync &amp; independent paths: </tspan>PWM / GPIO / TCM hardware sync (ax_vsync_ctrl.ko / ax_ftc.ko); Stereo Depth (VIN capture → GDC Work → NPU); IMU (BMI088 / ICM45686); Audio (AI/AENC→RTSP, ADEC/AO)</text>
+    <text x="72" y="462" class="note"><tspan font-weight="700" fill="#0f172a">Capabilities &amp; limits: </tspan>SerDes / multi-core VENC; source compression NONE; Link full-frame mode; MJPEG rejects FBC (JPEG path fbc=0); FBC stride 256/512 aligned</text>
+    <text x="72" y="486" class="note"><tspan font-weight="700" fill="#0f172a">Typical topology: </tspan>8×OG02C10 2-lane → 8×IVPS → main VENC0..7 + Grid VENC8 → RTSP axstream0..8</text>
+  </g>
+
+  <!-- ================= AX615 panel ================= -->
+  <g>
+    <rect x="30" y="530" width="1540" height="410" rx="20" fill="#f5fcf9" stroke="#99f6e4" stroke-width="1.8"/>
+    <rect x="55" y="546" width="125" height="32" rx="16" fill="#0d9488"/>
+    <text x="117" y="568" text-anchor="middle" class="platform">AX615</text>
+    <text x="198" y="568" class="ptitle">Balanced multi-channel · SCL / low-memory Link</text>
+    <rect x="1060" y="548" width="105" height="28" rx="14" fill="#ccfbf1"/>
+    <text x="1112" y="567" text-anchor="middle" class="chip">4 cameras</text>
+    <rect x="1172" y="548" width="105" height="28" rx="14" fill="#ccfbf1"/>
+    <text x="1224" y="567" text-anchor="middle" class="chip">16 VIN</text>
+    <rect x="1284" y="548" width="140" height="28" rx="14" fill="#ccfbf1"/>
+    <text x="1354" y="567" text-anchor="middle" class="chip">IVPS 3×5</text>
+    <rect x="1431" y="548" width="110" height="28" rx="14" fill="#ccfbf1"/>
+    <text x="1486" y="567" text-anchor="middle" class="chip">16 VENC</text>
+
+    <rect x="60" y="612" width="200" height="80" rx="14" fill="#fff7ed" stroke="#f97316" stroke-width="2"/>
+    <text x="160" y="644" text-anchor="middle" class="boxtitle" fill="#9a3412">Sensor ×1..4</text>
+    <text x="160" y="666" text-anchor="middle" class="boxsub">MIPI · packed RAW10</text>
+
+    <rect x="290" y="612" width="210" height="80" rx="14" fill="#fefce8" stroke="#eab308" stroke-width="2"/>
+    <text x="395" y="644" text-anchor="middle" class="boxtitle" fill="#854d0e">VIN + ISP</text>
+    <text x="395" y="666" text-anchor="middle" class="boxsub">1 chn/pipe · src FBC LOSSY L4</text>
+
+    <rect x="530" y="612" width="270" height="80" rx="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+    <text x="665" y="642" text-anchor="middle" class="boxtitle" fill="#1e40af">IVPS</text>
+    <text x="665" y="662" text-anchor="middle" class="boxsub">3 grp × 5 chn · Crop / Scale / OSD</text>
+    <text x="665" y="680" text-anchor="middle" class="boxsub">SCL type / cascade · low-memory link</text>
+
+    <line x1="262" y1="652" x2="286" y2="652" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <line x1="502" y1="652" x2="526" y2="652" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <line x1="802" y1="652" x2="838" y2="652" stroke="#475569" stroke-width="2.4"/>
+    <line x1="840" y1="609" x2="840" y2="797" stroke="#475569" stroke-width="2.4"/>
+
+    <line x1="842" y1="609" x2="871" y2="609" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="875" y="582" width="280" height="54" rx="12" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+    <text x="1015" y="606" text-anchor="middle" class="boxtitle" fill="#065f46">VENC</text>
+    <text x="1015" y="625" text-anchor="middle" class="boxsub">H.264 / H.265 / JPEG · MJPEG supports FBC</text>
+    <line x1="1157" y1="609" x2="1186" y2="609" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="1190" y="582" width="250" height="54" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="2"/>
+    <text x="1315" y="606" text-anchor="middle" class="boxtitle" fill="#166534">RTSP :8554 / UVC</text>
+    <text x="1315" y="625" text-anchor="middle" class="boxsub">axstream&lt;VENC chn&gt;</text>
+
+    <line x1="842" y1="673" x2="871" y2="673" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="875" y="646" width="280" height="54" rx="12" fill="#faf5ff" stroke="#a855f7" stroke-width="2"/>
+    <text x="1015" y="670" text-anchor="middle" class="boxtitle" fill="#6b21a8">Grid / Stitch Canvas</text>
+    <text x="1015" y="689" text-anchor="middle" class="boxsub">stitch tap → multi-tile (grid OSD unavailable)</text>
+    <line x1="1157" y1="673" x2="1186" y2="673" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="1190" y="646" width="250" height="54" rx="12" fill="#faf5ff" stroke="#a855f7" stroke-width="2"/>
+    <text x="1315" y="670" text-anchor="middle" class="boxtitle" fill="#6b21a8">VENC Stitch Channel</text>
+    <text x="1315" y="689" text-anchor="middle" class="boxsub">→ RTSP / UVC</text>
+
+    <line x1="842" y1="737" x2="871" y2="737" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="875" y="710" width="280" height="54" rx="12" fill="#f0fdfa" stroke="#14b8a6" stroke-width="2"/>
+    <text x="1015" y="734" text-anchor="middle" class="boxtitle" fill="#115e59">SKEL / IVES Analysis</text>
+    <text x="1015" y="753" text-anchor="middle" class="boxsub">NPU object / motion detection</text>
+    <line x1="1157" y1="737" x2="1186" y2="737" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="1190" y="710" width="250" height="54" rx="12" fill="#f0fdfa" stroke="#14b8a6" stroke-width="2"/>
+    <text x="1315" y="734" text-anchor="middle" class="boxtitle" fill="#115e59">Analysis Results</text>
+    <text x="1315" y="753" text-anchor="middle" class="boxsub">App thread / report / overlay</text>
+
+    <line x1="842" y1="797" x2="871" y2="797" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="875" y="772" width="280" height="50" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+    <text x="1015" y="795" text-anchor="middle" class="boxtitle" fill="#334155">User-defined tap</text>
+    <text x="1015" y="813" text-anchor="middle" class="boxsub">GetFrame / SendFrame / NPU</text>
+    <line x1="1157" y1="797" x2="1186" y2="797" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="1190" y="772" width="250" height="50" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+    <text x="1315" y="795" text-anchor="middle" class="boxtitle" fill="#334155">Algorithm Output</text>
+    <text x="1315" y="813" text-anchor="middle" class="boxsub">Display / App</text>
+
+    <rect x="50" y="840" width="1500" height="88" rx="12" fill="#ecfdf5" stroke="#ccfbf1" stroke-width="1.2"/>
+    <text x="72" y="866" class="note"><tspan font-weight="700" fill="#0f172a">Sync &amp; independent paths: </tspan>Free-running (sync_mode=0); Audio (AI/AENC→RTSP, ADEC/AO); IMU driver by platform config; no Stereo / GDC / SerDes / TCM / PWM / TSF</text>
+    <text x="72" y="892" class="note"><tspan font-weight="700" fill="#0f172a">Capabilities &amp; limits: </tspan>32-bit ARM + uClibc; source pool FBC LOSSY L4; low-memory link (128-line ring, 2 blocks/camera); IVPS supports SCL type / cascade; grid OSD unavailable</text>
+    <text x="72" y="916" class="note"><tspan font-weight="700" fill="#0f172a">Typical topology: </tspan>SC438HAI 4-lane → IVPS 5 paths (main / sub / JPEG / SKEL / IVES) → RTSP and NPU analysis</text>
+  </g>
+
+  <!-- ================= AX637 panel ================= -->
+  <g>
+    <rect x="30" y="960" width="1540" height="410" rx="20" fill="#faf7ff" stroke="#ddd6fe" stroke-width="1.8"/>
+    <rect x="55" y="976" width="125" height="32" rx="16" fill="#7c3aed"/>
+    <text x="117" y="998" text-anchor="middle" class="platform">AX637</text>
+    <text x="198" y="998" class="ptitle">Lightweight multi-channel · VPP / TSF wireless sync</text>
+    <rect x="1060" y="978" width="105" height="28" rx="14" fill="#ede9fe"/>
+    <text x="1112" y="997" text-anchor="middle" class="chip">4 cameras</text>
+    <rect x="1172" y="978" width="105" height="28" rx="14" fill="#ede9fe"/>
+    <text x="1224" y="997" text-anchor="middle" class="chip">6 VIN</text>
+    <rect x="1284" y="978" width="140" height="28" rx="14" fill="#ede9fe"/>
+    <text x="1354" y="997" text-anchor="middle" class="chip">IVPS 4×6</text>
+    <rect x="1431" y="978" width="110" height="28" rx="14" fill="#ede9fe"/>
+    <text x="1486" y="997" text-anchor="middle" class="chip">8 VENC</text>
+
+    <rect x="60" y="1042" width="200" height="80" rx="14" fill="#fff7ed" stroke="#f97316" stroke-width="2"/>
+    <text x="160" y="1074" text-anchor="middle" class="boxtitle" fill="#9a3412">Sensor ×1..4</text>
+    <text x="160" y="1096" text-anchor="middle" class="boxsub">MIPI / sub-LVDS · packed RAW</text>
+
+    <rect x="290" y="1042" width="210" height="80" rx="14" fill="#fefce8" stroke="#eab308" stroke-width="2"/>
+    <text x="395" y="1074" text-anchor="middle" class="boxtitle" fill="#854d0e">VIN + ISP</text>
+    <text x="395" y="1096" text-anchor="middle" class="boxsub">6 VIN chn · RAW16 priv. pool</text>
+
+    <rect x="530" y="1042" width="270" height="80" rx="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+    <text x="665" y="1072" text-anchor="middle" class="boxtitle" fill="#1e40af">IVPS</text>
+    <text x="665" y="1092" text-anchor="middle" class="boxsub">4 grp × 6 chn · Crop / Scale / OSD</text>
+    <text x="665" y="1110" text-anchor="middle" class="boxsub">VPP upscaling · ADV architecture</text>
+
+    <line x1="262" y1="1082" x2="286" y2="1082" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <line x1="502" y1="1082" x2="526" y2="1082" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <line x1="802" y1="1082" x2="838" y2="1082" stroke="#475569" stroke-width="2.4"/>
+    <line x1="840" y1="1039" x2="840" y2="1227" stroke="#475569" stroke-width="2.4"/>
+
+    <line x1="842" y1="1039" x2="871" y2="1039" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="875" y="1012" width="280" height="54" rx="12" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+    <text x="1015" y="1036" text-anchor="middle" class="boxtitle" fill="#065f46">VENC</text>
+    <text x="1015" y="1055" text-anchor="middle" class="boxsub">H.264 / JPEG / MJPEG (no H.265)</text>
+    <line x1="1157" y1="1039" x2="1186" y2="1039" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="1190" y="1012" width="250" height="54" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="2"/>
+    <text x="1315" y="1036" text-anchor="middle" class="boxtitle" fill="#166534">RTSP :8554 / UVC</text>
+    <text x="1315" y="1055" text-anchor="middle" class="boxsub">axstream&lt;VENC chn&gt;</text>
+
+    <line x1="842" y1="1103" x2="871" y2="1103" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="875" y="1076" width="280" height="54" rx="12" fill="#faf5ff" stroke="#a855f7" stroke-width="2"/>
+    <text x="1015" y="1100" text-anchor="middle" class="boxtitle" fill="#6b21a8">Grid / Stitch Canvas</text>
+    <text x="1015" y="1119" text-anchor="middle" class="boxsub">stitch tap → multi-tile compose</text>
+    <line x1="1157" y1="1103" x2="1186" y2="1103" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="1190" y="1076" width="250" height="54" rx="12" fill="#faf5ff" stroke="#a855f7" stroke-width="2"/>
+    <text x="1315" y="1100" text-anchor="middle" class="boxtitle" fill="#6b21a8">VENC Stitch Channel</text>
+    <text x="1315" y="1119" text-anchor="middle" class="boxsub">→ RTSP / UVC</text>
+
+    <line x1="842" y1="1167" x2="871" y2="1167" stroke="#94a3b8" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arrow-gray)"/>
+    <rect x="875" y="1140" width="280" height="54" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="1015" y="1164" text-anchor="middle" class="boxtitle" fill="#64748b">SKEL / IVES Analysis</text>
+    <text x="1015" y="1183" text-anchor="middle" class="boxsub">Unsupported (stub)</text>
+    <line x1="1157" y1="1167" x2="1186" y2="1167" stroke="#94a3b8" stroke-width="2.4" stroke-dasharray="6 4" marker-end="url(#arrow-gray)"/>
+    <rect x="1190" y="1140" width="250" height="54" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="1315" y="1164" text-anchor="middle" class="boxtitle" fill="#64748b">Unavailable</text>
+    <text x="1315" y="1183" text-anchor="middle" class="boxsub">PLAT_HAS_SKEL / IVES = 0</text>
+
+    <line x1="842" y1="1227" x2="871" y2="1227" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="875" y="1202" width="280" height="50" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+    <text x="1015" y="1225" text-anchor="middle" class="boxtitle" fill="#334155">User-defined tap / NPU</text>
+    <text x="1015" y="1243" text-anchor="middle" class="boxsub">GetFrame / SendFrame / AX_ENGINE</text>
+    <line x1="1157" y1="1227" x2="1186" y2="1227" stroke="#475569" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="1190" y="1202" width="250" height="50" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+    <text x="1315" y="1225" text-anchor="middle" class="boxtitle" fill="#334155">Algorithm Output</text>
+    <text x="1315" y="1243" text-anchor="middle" class="boxsub">Display / App</text>
+
+    <rect x="50" y="1270" width="1500" height="88" rx="12" fill="#f5f3ff" stroke="#ede9fe" stroke-width="1.2"/>
+    <text x="72" y="1296" class="note"><tspan font-weight="700" fill="#0f172a">Sync &amp; independent paths: </tspan>AX TSF wireless sync (ax_frame_pulse.ko + libax_tsf_sync) · local LPWM0_08 · Sensor Master free-running; Audio (AI/AENC→RTSP, ADEC/AO)</text>
+    <text x="72" y="1322" class="note"><tspan font-weight="700" fill="#0f172a">Capabilities &amp; limits: </tspan>No SKEL / IVES / Stereo / GDC / SerDes / TCM / PWM / H.265; VIN rotation; VPP upscaling needs a separate uncompressed VB pool sized to output geometry</text>
+    <text x="72" y="1346" class="note"><tspan font-weight="700" fill="#0f172a">Typical topology: </tspan>OG05B10 2-lane 2592×1944@30 → IVPS → H.264 VENC0 → RTSP axstream0 (IMU off by default)</text>
+  </g>
+
+  <!-- footer -->
+  <rect x="30" y="1385" width="1540" height="58" rx="14" fill="#f1f5f9" stroke="#e2e8f0" stroke-width="1.2"/>
+  <text x="52" y="1408" class="small" style="font: 500 12px 'Microsoft YaHei','PingFang SC',Arial,sans-serif; fill:#475569;">L1 Process entry (src/main.c) → L2 Scenario layer (src/media_&lt;scene&gt;/: cfg / flow / thread / cmd) → L3 SDK adaptation (src/sdk_hal/: HAL + platform_caps) → L4 Common layer (src/common/: INI / CMD / RTSP / UVC / IMU / bitmap)</text>
+  <text x="52" y="1432" style="font: 400 12px 'Microsoft YaHei','PingFang SC',Arial,sans-serif; fill:#64748b;">Platform differences are isolated in src/sdk_hal/platform/&lt;chip&gt;/platform_caps.h and platform.mk; L1 / L2 / L4 and L3 public headers are identical on all three platforms.</text>
+</svg>

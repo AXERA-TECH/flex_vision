@@ -6,9 +6,9 @@
 
 <h1 align="center">flex_vision</h1>
 
-<p align="center"><strong>AXERA 爱芯元智 · AXERA SDK Skills</strong></p>
+<p align="center"><strong>AXERA 爱芯元智 · 统一媒体服务参考工程</strong></p>
 
-<p align="center">面向 AXERA SDK 开发与问题排查的 Agent 技能集。<br />把 SDK 领域知识、诊断流程和工具交给 Agent。<br />从启动日志到视频链路，从配置检查到构建验证，让分析有依据，让验证有步骤。</p>
+<p align="center">统一媒体服务参考工程，提供从 Sensor 接入、图像处理、编码、AI 分析到 RTSP/UVC 输出的完整链路。</p>
 
 <p align="center"><strong>适用平台：</strong>AX650 / AX615 / AX637 · <strong>当前基线 PPL：</strong><code>src/media_front_ppl</code>（<code>PPL_SCENARIO</code> 默认 <code>front_ppl</code>）</p>
 

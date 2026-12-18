@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1220" viewBox="0 0 1600 1220">
+  <defs>
+    <style>
+      .title { font: 700 28px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #0f172a; }
+      .subtitle { font: 400 14px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #64748b; }
+      .lvpill { font: 700 17px Arial,"Microsoft YaHei",sans-serif; fill: #ffffff; }
+      .lvtitle { font: 700 16px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #1e293b; }
+      .lvsub { font: 400 12px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #64748b; }
+      .boxtitle { font: 700 14px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #1e293b; }
+      .boxsub { font: 400 11.5px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #475569; }
+      .footer { font: 500 12px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif; fill: #475569; }
+      .arrowlabel { font: 500 10.5px "Microsoft YaHei","PingFang SC",Arial,sans-serif; fill: #94a3b8; }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1600" height="1220" fill="#ffffff"/>
+
+  <!-- header -->
+  <text x="50" y="42" class="title">flex_vision Four-Layer Architecture and Code Organization</text>
+  <text x="50" y="68" class="subtitle">One set of L1 / L2 / L4 code for AX615 / AX650 / AX637 · Platform differences isolated in L3 HAL and platform_caps · Data-driven [pathN] topology</text>
+
+  <!-- ================= L1 ================= -->
+  <rect x="40" y="100" width="1520" height="100" rx="18" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.8"/>
+  <rect x="60" y="116" width="70" height="32" rx="16" fill="#2563eb"/>
+  <text x="95" y="138" text-anchor="middle" class="lvpill">L1</text>
+  <text x="142" y="134" class="lvtitle">Process Entry</text>
+  <text x="142" y="154" class="lvsub">src/main.c</text>
+  <text x="142" y="176" class="lvsub">Same code on all platforms</text>
+
+  <rect x="320" y="116" width="500" height="64" rx="12" fill="#ffffff" stroke="#60a5fa" stroke-width="1.8"/>
+  <text x="570" y="142" text-anchor="middle" class="boxtitle">src/main.c</text>
+  <text x="570" y="164" text-anchor="middle" class="boxsub">CLI args -p &lt;ini&gt; / -c &lt;cmd&gt; / -h · signals &amp; lifecycle · calls media_flow_setup() / teardown()</text>
+
+  <rect x="850" y="116" width="680" height="64" rx="12" fill="#dbeafe" stroke="#bfdbfe" stroke-width="1.4"/>
+  <text x="1190" y="142" text-anchor="middle" class="boxtitle">Public Interface</text>
+  <text x="1190" y="164" text-anchor="middle" class="boxsub">flex_vision binary · runtime CMD (status / switch_* / snapshot) · logs / status output · config -p</text>
+
+  <!-- gap arrow L1 -> L2 -->
+  <line x1="290" y1="202" x2="290" y2="219" stroke="#64748b" stroke-width="2.4" marker-end="url(#arrow)"/>
+  <text x="302" y="216" class="arrowlabel">calls</text>
+
+  <!-- ================= L2 ================= -->
+  <rect x="40" y="225" width="1520" height="210" rx="18" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.8"/>
+  <rect x="60" y="241" width="70" height="32" rx="16" fill="#0d9488"/>
+  <text x="95" y="263" text-anchor="middle" class="lvpill">L2</text>
+  <text x="142" y="259" class="lvtitle">Scenario Layer</text>
+  <text x="142" y="279" class="lvsub">src/media_&lt;scene&gt;/</text>
+  <text x="142" y="299" class="lvsub">current: media_front_ppl</text>
+  <text x="142" y="319" class="lvsub">Same code on all platforms</text>
+
+  <!-- L2 row 1 -->
+  <rect x="320" y="238" width="285" height="62" rx="11" fill="#ffffff" stroke="#14b8a6" stroke-width="1.6"/>
+  <text x="462" y="258" text-anchor="middle" class="boxtitle">media_cfg.c / .h</text>
+  <text x="462" y="276" text-anchor="middle" class="boxsub">INI → VB pools / Sensor / IVPS</text>
+  <text x="462" y="292" text-anchor="middle" class="boxsub">VENC / RGN / Grid / Link resource planning</text>
+
+  <rect x="620" y="238" width="285" height="62" rx="11" fill="#ffffff" stroke="#14b8a6" stroke-width="1.6"/>
+  <text x="762" y="258" text-anchor="middle" class="boxtitle">media_flow.c / .h</text>
+  <text x="762" y="276" text-anchor="middle" class="boxsub">setup / teardown orchestration</text>
+  <text x="762" y="292" text-anchor="middle" class="boxsub">TSF prepare · Link register · error rollback</text>
+
+  <rect x="920" y="238" width="285" height="62" rx="11" fill="#ffffff" stroke="#14b8a6" stroke-width="1.6"/>
+  <text x="1062" y="258" text-anchor="middle" class="boxtitle">media_thread_base.c / .h</text>
+  <text x="1062" y="276" text-anchor="middle" class="boxsub">VENC / JPEG / SKEL / IVES</text>
+  <text x="1062" y="292" text-anchor="middle" class="boxsub">Grid / RGN / Audio capture &amp; dispatch threads</text>
+
+  <rect x="1220" y="238" width="310" height="62" rx="11" fill="#ffffff" stroke="#14b8a6" stroke-width="1.6"/>
+  <text x="1375" y="258" text-anchor="middle" class="boxtitle">media_cmd.c / .h</text>
+  <text x="1375" y="276" text-anchor="middle" class="boxsub">Runtime CMD service</text>
+  <text x="1375" y="292" text-anchor="middle" class="boxsub">status / switch_* / capjpeg / dumpjpeg</text>
+
+  <!-- L2 row 2 -->
+  <rect x="320" y="312" width="285" height="62" rx="11" fill="#ffffff" stroke="#14b8a6" stroke-width="1.6"/>
+  <text x="462" y="332" text-anchor="middle" class="boxtitle">media_imu.c / .h</text>
+  <text x="462" y="350" text-anchor="middle" class="boxsub">IMU sampling &amp; stats thread</text>
+  <text x="462" y="366" text-anchor="middle" class="boxsub">Direct kernel driver access, bypasses IVPS</text>
+
+  <rect x="620" y="312" width="285" height="62" rx="11" fill="#ffffff" stroke="#14b8a6" stroke-width="1.6"/>
+  <text x="762" y="332" text-anchor="middle" class="boxtitle">media_stereo.c / .h</text>
+  <text x="762" y="350" text-anchor="middle" class="boxsub">Stereo Depth inference thread</text>
+  <text x="762" y="366" text-anchor="middle" class="boxsub">VIN capture → GDC → NPU (AX650)</text>
+
+  <rect x="920" y="312" width="285" height="62" rx="11" fill="#ffffff" stroke="#14b8a6" stroke-width="1.6"/>
+  <text x="1062" y="332" text-anchor="middle" class="boxtitle">media_tsync.c / .h</text>
+  <text x="1062" y="350" text-anchor="middle" class="boxsub">AX TSF wireless sync thread</text>
+  <text x="1062" y="366" text-anchor="middle" class="boxsub">driver /dev/ax_frame_pulse (AX637)</text>
+
+  <rect x="1220" y="312" width="310" height="62" rx="11" fill="#ecfdf5" stroke="#99f6e4" stroke-width="1.4" stroke-dasharray="5 3"/>
+  <text x="1375" y="332" text-anchor="middle" class="boxtitle">Scenario Rules</text>
+  <text x="1375" y="350" text-anchor="middle" class="boxsub">6 fixed files + optional sdk_hal_add_*.c/h</text>
+  <text x="1375" y="366" text-anchor="middle" class="boxsub">Only L3 public headers and L4; no AX SDK headers</text>
+
+  <!-- gap arrow L2 -> L3 -->
+  <line x1="290" y1="437" x2="290" y2="454" stroke="#64748b" stroke-width="2.4" marker-end="url(#arrow)"/>
+  <text x="302" y="451" class="arrowlabel">calls HAL API</text>
+
+  <!-- ================= L3 ================= -->
+  <rect x="40" y="460" width="1520" height="230" rx="18" fill="#eef2ff" stroke="#a5b4fc" stroke-width="1.8"/>
+  <rect x="60" y="476" width="70" height="32" rx="16" fill="#4f46e5"/>
+  <text x="95" y="498" text-anchor="middle" class="lvpill">L3</text>
+  <text x="142" y="494" class="lvtitle">SDK Adaptation Layer</text>
+  <text x="142" y="514" class="lvsub">src/sdk_hal/</text>
+  <text x="142" y="534" class="lvsub">Only layer</text>
+  <text x="142" y="552" class="lvsub">linking AX SDK</text>
+
+  <!-- L3 public/hal -->
+  <rect x="320" y="478" width="720" height="82" rx="12" fill="#ffffff" stroke="#6366f1" stroke-width="1.8"/>
+  <text x="680" y="503" text-anchor="middle" class="boxtitle">sdk_hal_*.h (public, SDK-neutral) / sdk_hal_*.c (HAL implementation)</text>
+  <text x="680" y="524" text-anchor="middle" class="boxsub">base · sensor · ivps · venc · skel · ives · rgn · audio · stereo · multigridedisp · serdes · tsync · nt</text>
+  <text x="680" y="544" text-anchor="middle" class="boxsub">Exposes only APP_* / SDK_HAL_* and opaque handles; HAL boundary maps AX_ERR_* to APP_ERR_*</text>
+
+  <!-- platform -->
+  <rect x="1055" y="478" width="475" height="82" rx="12" fill="#e0e7ff" stroke="#818cf8" stroke-width="1.8"/>
+  <text x="1292" y="503" text-anchor="middle" class="boxtitle">platform/&lt;chip&gt;/</text>
+  <text x="1292" y="524" text-anchor="middle" class="boxsub">platform_caps.h: PLAT_HAS_* / PLAT_MAX_* / PLAT_RGN_* / FBC, etc.</text>
+  <text x="1292" y="544" text-anchor="middle" class="boxsub">platform.mk: sources / include / libraries (AX615 / AX650 / AX637)</text>
+
+  <!-- common_sdk_hal -->
+  <rect x="320" y="576" width="450" height="84" rx="12" fill="#ffffff" stroke="#818cf8" stroke-width="1.6"/>
+  <text x="545" y="601" text-anchor="middle" class="boxtitle">common_sdk_hal/&lt;chip&gt;/</text>
+  <text x="545" y="622" text-anchor="middle" class="boxsub">SDK sample common layer</text>
+  <text x="545" y="642" text-anchor="middle" class="boxsub">common_cam / vin / isp / sys ...</text>
+
+  <!-- AX SDK external -->
+  <rect x="790" y="576" width="740" height="84" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="1.8" stroke-dasharray="7 4"/>
+  <text x="1160" y="601" text-anchor="middle" class="boxtitle">AX SDK / Vendor Libraries (external; linked only by L3)</text>
+  <text x="1160" y="622" text-anchor="middle" class="boxsub">libax_sys / mipi / proton / ivps / venc / skel / ives / stereo / engine / audio / lpwm / tsf ...</text>
+  <text x="1160" y="642" text-anchor="middle" class="boxsub">Build macros: PLATFORM_AX615 / PLATFORM_AX650 / PLATFORM_AX637 · headers appear only inside L3</text>
+
+  <!-- gap arrow L3 -> L4 -->
+  <line x1="290" y1="692" x2="290" y2="729" stroke="#64748b" stroke-width="2.4" marker-end="url(#arrow)"/>
+  <text x="302" y="718" class="arrowlabel">depends on L4 common capabilities</text>
+
+  <!-- ================= L4 ================= -->
+  <rect x="40" y="735" width="1520" height="200" rx="18" fill="#fff7ed" stroke="#fdba74" stroke-width="1.8"/>
+  <rect x="60" y="751" width="70" height="32" rx="16" fill="#ea580c"/>
+  <text x="95" y="773" text-anchor="middle" class="lvpill">L4</text>
+  <text x="142" y="769" class="lvtitle">Common Layer</text>
+  <text x="142" y="789" class="lvsub">src/common/</text>
+  <text x="142" y="809" class="lvsub">Pure C / POSIX</text>
+  <text x="142" y="829" class="lvsub">Fully decoupled from SDK</text>
+
+  <rect x="320" y="750" width="370" height="68" rx="11" fill="#ffffff" stroke="#fb923c" stroke-width="1.6"/>
+  <text x="505" y="771" text-anchor="middle" class="boxtitle">Config / Command / Base</text>
+  <text x="505" y="790" text-anchor="middle" class="boxsub">com_cfg_parse · com_cmd / com_cmd_client</text>
+  <text x="505" y="807" text-anchor="middle" class="boxsub">com_path · com_file_opt · com_timer · com_areasize_cal</text>
+
+  <rect x="705" y="750" width="370" height="68" rx="11" fill="#ffffff" stroke="#fb923c" stroke-width="1.6"/>
+  <text x="890" y="771" text-anchor="middle" class="boxtitle">Media Output</text>
+  <text x="890" y="790" text-anchor="middle" class="boxsub">com_rtsp（com_rtsp_lib / smolrtsp）</text>
+  <text x="890" y="807" text-anchor="middle" class="boxsub">com_uvc / com_uvcg · com_rvl</text>
+
+  <rect x="1090" y="750" width="440" height="68" rx="11" fill="#ffffff" stroke="#fb923c" stroke-width="1.6"/>
+  <text x="1310" y="771" text-anchor="middle" class="boxtitle">Device / Auxiliary</text>
+  <text x="1310" y="790" text-anchor="middle" class="boxsub">com_hw_adapt · com_hw_map · com_imu_inf / com_imu_display</text>
+  <text x="1310" y="807" text-anchor="middle" class="boxsub">com_bitmap_gen · com_stereo_tool · com_define</text>
+
+  <rect x="320" y="832" width="1210" height="80" rx="11" fill="#fffbeb" stroke="#fed7aa" stroke-width="1.4"/>
+  <text x="345" y="856" class="boxtitle">Dependency Direction &amp; Layering Rules</text>
+  <text x="345" y="878" class="boxsub">Allowed: L1 / L2 / L3 → L4; L2 → L3 public headers; Forbidden: L4 → L3 / L2 / L1, and L3 / L2 referencing L1.</text>
+  <text x="345" y="898" class="boxsub">L1 / L2 / L4 never include AX SDK headers or use AX_* types; platform differences live only in L3 .c, platform_caps.h and platform.mk.</text>
+
+  <!-- gap arrow to project org -->
+  <line x1="290" y1="937" x2="290" y2="954" stroke="#64748b" stroke-width="2.4" marker-end="url(#arrow)"/>
+
+  <!-- ================= Engineering organization ================= -->
+  <rect x="40" y="960" width="1520" height="175" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+  <rect x="60" y="976" width="95" height="32" rx="16" fill="#475569"/>
+  <text x="107" y="998" text-anchor="middle" class="lvpill">Project</text>
+  <text x="170" y="998" class="lvtitle">Build &amp; Tools</text>
+  <text x="170" y="1022" class="lvsub">Config/resources by dir</text>
+
+  <rect x="320" y="978" width="380" height="60" rx="11" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="510" y="1000" text-anchor="middle" class="boxtitle">Makefile / Makefile.dynamic</text>
+  <text x="510" y="1018" text-anchor="middle" class="boxsub">Platform build layout · PPL_SCENARIO · install</text>
+  <text x="510" y="1032" text-anchor="middle" class="boxsub">use make plist to confirm build target</text>
+
+  <rect x="715" y="978" width="380" height="60" rx="11" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="905" y="1000" text-anchor="middle" class="boxtitle">data/ini/&lt;chip&gt;/</text>
+  <text x="905" y="1018" text-anchor="middle" class="boxsub">AX615 / AX650 / AX637 reference INI</text>
+  <text x="905" y="1032" text-anchor="middle" class="boxsub">Data-driven [pathN] topology</text>
+
+  <rect x="1110" y="978" width="420" height="60" rx="11" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="1320" y="1000" text-anchor="middle" class="boxtitle">data/patch/&lt;chip&gt;/</text>
+  <text x="1320" y="1018" text-anchor="middle" class="boxsub">ax_frame_pulse.ko / ax_icm45686.ko</text>
+  <text x="1320" y="1032" text-anchor="middle" class="boxsub">AX TSF headers and static library (libax_tsf_sync.a)</text>
+
+  <rect x="320" y="1050" width="380" height="62" rx="11" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="510" y="1072" text-anchor="middle" class="boxtitle">data/res/ · data/stereo/ · data/sh/</text>
+  <text x="510" y="1090" text-anchor="middle" class="boxsub">logo / prompt sounds / G711 resources</text>
+  <text x="510" y="1106" text-anchor="middle" class="boxsub">Self-check and static consistency scripts</text>
+
+  <rect x="715" y="1050" width="380" height="62" rx="11" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="905" y="1072" text-anchor="middle" class="boxtitle">data/tools/ini_gen/</text>
+  <text x="905" y="1090" text-anchor="middle" class="boxsub">Dependency-free offline INI generator</text>
+  <text x="905" y="1106" text-anchor="middle" class="boxsub">Path topology editor / three-platform validation / RTSP tools</text>
+
+  <rect x="1110" y="1050" width="420" height="62" rx="11" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="1320" y="1072" text-anchor="middle" class="boxtitle">data/skills/ · data/test/ · docs/</text>
+  <text x="1320" y="1090" text-anchor="middle" class="boxsub">ppl-create / sensor-adapt / board_ai_test, etc.</text>
+  <text x="1320" y="1106" text-anchor="middle" class="boxsub">Smoke tests, PPL topology, architecture diagrams</text>
+
+  <!-- footer -->
+  <rect x="40" y="1150" width="1520" height="50" rx="12" fill="#f1f5f9" stroke="#e2e8f0" stroke-width="1.2"/>
+  <text x="64" y="1172" class="footer">Data flow: main (L1) → media_flow_setup (L2) → media_cfg_init resource planning → sdk_hal_*_setup (L3) → start VENC / SKEL / IVES / Grid / Stereo / IMU / TSF threads → RTSP / UVC output</text>
+  <text x="64" y="1191" class="footer">Platform extension point: src/sdk_hal/platform/&lt;chip&gt;/{platform_caps.h, platform.mk}; new scenario entry: src/media_&lt;scene&gt;/ or data/skills/ppl-create</text>
+</svg>

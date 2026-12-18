@@ -6,9 +6,9 @@
 
 <h1 align="center">flex_vision</h1>
 
-<p align="center"><strong>AXERA · AXERA SDK Skills</strong></p>
+<p align="center"><strong>AXERA · Unified Media Service Reference</strong></p>
 
-<p align="center">Agent skills for AXERA SDK development and troubleshooting.<br />Bring SDK domain knowledge, diagnostic workflows and tools to agents.<br />From boot logs to video pipelines, from configuration checks to build verification — evidence-based analysis, step-by-step validation.</p>
+<p align="center">A unified media service reference project providing a complete pipeline from sensor input and image processing to encoding, AI analysis and RTSP/UVC output.</p>
 
 <p align="center"><strong>Supported platforms:</strong> AX650 / AX615 / AX637 · <strong>Baseline PPL:</strong> <code>src/media_front_ppl</code> (<code>PPL_SCENARIO</code> defaults to <code>front_ppl</code>)</p>
 
@@ -31,7 +31,7 @@ Pipelines fall into two categories:
 
 ### PPL Pipeline Topology (AX650 / AX615 / AX637)
 
-![flex_vision three-platform PPL pipeline topology](docs/ppl_topology_3platform.svg)
+![flex_vision three-platform PPL pipeline topology](docs/ppl_topology_3platform.en.svg)
 
 > The diagram shows the common `Sensor → VIN/ISP → IVPS → VENC / analysis / stitch → RTSP/UVC` pipeline across the three platforms, plus platform differences in camera limits, IVPS/VENC limits, AI analysis, Stereo, synchronization and source compression policies.
 
@@ -303,7 +303,7 @@ make p=AX650_emmc PPL_SCENARIO=<scene> clean all -j$(nproc)
 
 The project has four layers: L1 process entry, L2 scenario layer, L3 SDK adaptation layer and L4 common layer. L1/L2/L4 code is identical across all three platforms; L3 headers are identical while implementations differ by platform macros.
 
-![flex_vision four-layer architecture and code organization](docs/architecture_4layer.svg)
+![flex_vision four-layer architecture and code organization](docs/architecture_4layer.en.svg)
 
 ### 5.2 Layer Responsibilities
 
