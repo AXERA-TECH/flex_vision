@@ -1,18 +1,14 @@
-<p align="center"><a href="README.md">简体中文</a> | <strong>English</strong></p>
+English | [简体中文](./README.md)
 
-<p align="center">
-  <a href="https://www.axera-tech.com"><img src="docs/assets/axera-logo.svg" width="230" alt="AXERA" /></a>
-</p>
+# flex_vision
 
-<h1 align="center">flex_vision</h1>
+[![License](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://raw.githubusercontent.com/AXERA-TECH/flex_vision/main/LICENSE)
 
-<p align="center"><strong>AXERA · Unified Media Service Reference</strong></p>
-
-<p align="center">A unified media service reference project providing a complete pipeline from sensor input and image processing to encoding, AI analysis and RTSP/UVC output.</p>
-
-<p align="center"><strong>Supported platforms:</strong> AX650 / AX615 / AX637 · <strong>Baseline PPL:</strong> <code>src/media_front_ppl</code> (<code>PPL_SCENARIO</code> defaults to <code>front_ppl</code>)</p>
-
----
+| Platform | Build Status |
+| -------- | ------------ |
+| AX650 | ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/AXERA-TECH/flex_vision/build_650.yml) |
+| AX637 | ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/AXERA-TECH/flex_vision/build_637.yml) |
+| AX615 | ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/AXERA-TECH/flex_vision/build_615.yml) |
 
 ## 1. Background
 

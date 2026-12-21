@@ -1,18 +1,14 @@
-<p align="center"><strong>简体中文</strong> | <a href="README.en.md">English</a></p>
+[English](./README_EN.md) | 简体中文
 
-<p align="center">
-  <a href="https://www.axera-tech.com"><img src="docs/assets/axera-logo.svg" width="230" alt="AXERA 爱芯元智" /></a>
-</p>
+# flex_vision
 
-<h1 align="center">flex_vision</h1>
+[![License](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://raw.githubusercontent.com/AXERA-TECH/flex_vision/main/LICENSE)
 
-<p align="center"><strong>AXERA 爱芯元智 · 统一媒体服务参考工程</strong></p>
-
-<p align="center">统一媒体服务参考工程，提供从 Sensor 接入、图像处理、编码、AI 分析到 RTSP/UVC 输出的完整链路。</p>
-
-<p align="center"><strong>适用平台：</strong>AX650 / AX615 / AX637 · <strong>当前基线 PPL：</strong><code>src/media_front_ppl</code>（<code>PPL_SCENARIO</code> 默认 <code>front_ppl</code>）</p>
-
----
+| Platform | Build Status |
+| -------- | ------------ |
+| AX650 | ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/AXERA-TECH/flex_vision/build_650.yml) |
+| AX637 | ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/AXERA-TECH/flex_vision/build_637.yml) |
+| AX615 | ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/AXERA-TECH/flex_vision/build_615.yml) |
 
 ## 1. 应用背景
 
