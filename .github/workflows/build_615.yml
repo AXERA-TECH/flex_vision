@@ -22,51 +22,93 @@ jobs:
           test -f src/sdk_hal/platform/ax615/platform.mk
           ls -1 data/ini/ax615/*.ini
 
-      - name: Cache ARM GNU toolchain
-        if: ${{ vars.AX615_SDK_URL != '' && (vars.AX615_LIBC == '' || vars.AX615_LIBC == 'glibc') }}
+      - name: Cache AX615 toolchain
+        if: ${{ (vars.AX_DEPS_REPO != '' && vars.AX_DEPS_TAG != '') || vars.AX615_SDK_URL != '' }}
         uses: actions/cache@v4
         with:
-          path: ${{ github.workspace }}/.ci/toolchains/gcc-linaro-7.5.0-2019.12-x86_64_arm-linux-gnueabihf
-          key: ${{ runner.os }}-gcc-linaro-7.5.0-2019.12-arm-linux-gnueabihf-v1
+          path: ${{ github.workspace }}/.ci/toolchains/ax615
+          key: ${{ runner.os }}-ax615-tc-${{ vars.AX615_LIBC || 'uclibc' }}-${{ vars.AX_DEPS_TAG || 'url' }}-${{ vars.AX615_TOOLCHAIN_ASSET || 'default' }}-v1
+
+      - name: Cache AX615 SDK bundle
+        if: ${{ vars.AX_DEPS_REPO != '' && vars.AX_DEPS_TAG != '' }}
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.ci/sdk-cache/ax615
+          key: ${{ runner.os }}-ax615-sdk-${{ vars.AX615_LIBC || 'uclibc' }}-${{ vars.AX_DEPS_REPO || 'url' }}-${{ vars.AX_DEPS_TAG || 'custom' }}-${{ vars.AX615_SDK_ASSET || 'default' }}-v1
 
       - name: Build AX615 with SDK
-        if: ${{ vars.AX615_SDK_URL != '' }}
+        if: ${{ (vars.AX_DEPS_REPO != '' && vars.AX_DEPS_TAG != '') || vars.AX615_SDK_URL != '' }}
         env:
-          SDK_URL: ${{ vars.AX615_SDK_URL }}
+          DEPS_REPO: ${{ vars.AX_DEPS_REPO }}
+          DEPS_TAG: ${{ vars.AX_DEPS_TAG }}
+          SDK_LIBC: ${{ vars.AX615_LIBC || 'uclibc' }}
           SDK_PROJECT: ${{ vars.AX615_PROJECT || 'AX615_nand' }}
-          SDK_LIBC: ${{ vars.AX615_LIBC || 'glibc' }}
+          SDK_ASSET: ${{ vars.AX615_SDK_ASSET }}
+          SDK_URL: ${{ vars.AX615_SDK_URL }}
+          TOOLCHAIN_ASSET: ${{ vars.AX615_TOOLCHAIN_ASSET || 'arm-rel-linux-uclibcgnueabihf_*.tar.xz' }}
           TOOLCHAIN_URL: ${{ vars.AX615_TOOLCHAIN_URL }}
           SDK_TOKEN: ${{ secrets.AX_SDK_TOKEN }}
+          GH_TOKEN: ${{ secrets.AX_SDK_TOKEN || github.token }}
         run: |
           set -euo pipefail
-          toolchain_root="${GITHUB_WORKSPACE}/.ci/toolchains"
+          toolchain_root="${GITHUB_WORKSPACE}/.ci/toolchains/ax615"
           mkdir -p "${toolchain_root}"
-          auth_args=()
-          if [ -n "${SDK_TOKEN}" ]; then
-            auth_args=(-H "Authorization: Bearer ${SDK_TOKEN}")
-          fi
 
-          if [ -n "${TOOLCHAIN_URL}" ]; then
-            curl -fSL --retry 3 "${auth_args[@]}" -o "${RUNNER_TEMP}/ax615_toolchain.tar" "${TOOLCHAIN_URL}"
-            tar -xf "${RUNNER_TEMP}/ax615_toolchain.tar" -C "${toolchain_root}"
-            tc_bin="$(find "${toolchain_root}" -maxdepth 3 -type f -name '*-gcc' -printf '%h\n' | head -n 1)"
-            test -n "${tc_bin}"
-            export PATH="${tc_bin}:${PATH}"
-          else
-            toolchain_dir="${toolchain_root}/gcc-linaro-7.5.0-2019.12-x86_64_arm-linux-gnueabihf"
-            if [ ! -x "${toolchain_dir}/bin/arm-linux-gnueabihf-gcc" ]; then
+          curl_download() {
+            local url="$1"
+            local out="$2"
+            local args=(-fSL --retry 3)
+            if [ -n "${SDK_TOKEN}" ]; then
+              args+=(-H "Authorization: Bearer ${SDK_TOKEN}")
+            fi
+            if [[ "${url}" == https://api.github.com/* ]]; then
+              args+=(-H "Accept: application/octet-stream")
+            fi
+            curl "${args[@]}" -o "${out}" "${url}"
+          }
+
+          tc_bin="$(find "${toolchain_root}" -maxdepth 3 -type f -name '*-gcc' -printf '%h\n' | head -n 1)"
+          if [ -z "${tc_bin}" ]; then
+            if [ -n "${TOOLCHAIN_URL}" ]; then
+              curl_download "${TOOLCHAIN_URL}" "${RUNNER_TEMP}/ax615_toolchain.tar"
+              tar -xf "${RUNNER_TEMP}/ax615_toolchain.tar" -C "${toolchain_root}"
+            elif [ "${SDK_LIBC}" = "uclibc" ] && [ -n "${DEPS_REPO}" ] && [ -n "${DEPS_TAG}" ]; then
+              gh release download "${DEPS_TAG}" -R "${DEPS_REPO}" -p "${TOOLCHAIN_ASSET}" -D "${RUNNER_TEMP}" --clobber
+              tc_archive="$(find "${RUNNER_TEMP}" -maxdepth 1 -type f -name "${TOOLCHAIN_ASSET}" | head -n 1)"
+              test -n "${tc_archive}"
+              tar -xf "${tc_archive}" -C "${toolchain_root}"
+            else
               curl -fSL --retry 3 -o "${RUNNER_TEMP}/gcc-linaro-7.5.0.tar.xz" \
                 https://releases.linaro.org/components/toolchain/binaries/7.5-2019.12/arm-linux-gnueabihf/gcc-linaro-7.5.0-2019.12-x86_64_arm-linux-gnueabihf.tar.xz
               tar -xf "${RUNNER_TEMP}/gcc-linaro-7.5.0.tar.xz" -C "${toolchain_root}"
             fi
-            export PATH="${toolchain_dir}/bin:${PATH}"
-            arm-linux-gnueabihf-gcc --version
+            tc_bin="$(find "${toolchain_root}" -maxdepth 3 -type f -name '*-gcc' -printf '%h\n' | head -n 1)"
           fi
+          test -n "${tc_bin}"
+          export PATH="${tc_bin}:${PATH}"
+          "$(find "${tc_bin}" -maxdepth 1 -type f -name '*-gcc' | head -n 1)" --version
+
+          sdk_asset="${SDK_ASSET}"
+          if [ -z "${sdk_asset}" ]; then
+            sdk_asset="ax615_sdk_ci_*_${SDK_LIBC}.tar.xz"
+          fi
+
+          sdk_cache="${GITHUB_WORKSPACE}/.ci/sdk-cache/ax615"
+          mkdir -p "${sdk_cache}"
+          sdk_archive="$(find "${sdk_cache}" -maxdepth 1 -type f \( -name '*.tar*' -o -name '*.tgz' \) | head -n 1)"
+          if [ -z "${sdk_archive}" ]; then
+            if [ -n "${DEPS_REPO}" ] && [ -n "${DEPS_TAG}" ]; then
+              gh release download "${DEPS_TAG}" -R "${DEPS_REPO}" -p "${sdk_asset}" -D "${sdk_cache}" --clobber
+            else
+              curl_download "${SDK_URL}" "${sdk_cache}/ax615_sdk.tar"
+            fi
+            sdk_archive="$(find "${sdk_cache}" -maxdepth 1 -type f \( -name '*.tar*' -o -name '*.tgz' \) | head -n 1)"
+          fi
+          test -n "${sdk_archive}"
 
           sdk_dir="${RUNNER_TEMP}/ax615_sdk"
           mkdir -p "${sdk_dir}"
-          curl -fSL --retry 3 "${auth_args[@]}" -o "${RUNNER_TEMP}/ax615_sdk.tar" "${SDK_URL}"
-          tar -xf "${RUNNER_TEMP}/ax615_sdk.tar" -C "${sdk_dir}"
+          tar -xf "${sdk_archive}" -C "${sdk_dir}"
 
           sdk_root="$(find "${sdk_dir}" -maxdepth 2 -type d -name build -printf '%h\n' | head -n 1)"
           test -n "${sdk_root}"
@@ -75,14 +117,32 @@ jobs:
           make SDK_ROOT="${sdk_root}" p="${SDK_PROJECT}" libc="${SDK_LIBC}" clean all -j"$(nproc)"
           artifact="$(make -s SDK_ROOT="${sdk_root}" p="${SDK_PROJECT}" libc="${SDK_LIBC}" print-artifact)"
           test -f "${artifact}"
-          file "${artifact}"
+          info="$(file "${artifact}")"
+          echo "${info}"
+
+          mkdir -p "${RUNNER_TEMP}/artifact"
+          cp -f "${artifact}" "${RUNNER_TEMP}/artifact/flex_vision"
+          {
+            echo "### AX615 CI Summary"
+            echo "- Static gates: **PASS**"
+            echo "- Cross-compile (\`p=${SDK_PROJECT}\`, \`libc=${SDK_LIBC}\`): **PASS**"
+            echo "- Artifact: \`${info}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload AX615 binary
+        if: ${{ (vars.AX_DEPS_REPO != '' && vars.AX_DEPS_TAG != '') || vars.AX615_SDK_URL != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: flex_vision-ax615-${{ vars.AX615_LIBC || 'uclibc' }}
+          path: ${{ runner.temp }}/artifact/flex_vision
+          retention-days: 14
 
       - name: Cross-compile status notice
-        if: ${{ vars.AX615_SDK_URL == '' }}
+        if: ${{ (vars.AX_DEPS_REPO == '' || vars.AX_DEPS_TAG == '') && vars.AX615_SDK_URL == '' }}
         run: |
-          echo "::notice::AX615_SDK_URL repository variable is not set; static platform/layer gates passed and SDK cross-compile was skipped."
+          echo "::notice::AX_DEPS_REPO/AX_DEPS_TAG (or AX615_SDK_URL) not set; static platform/layer gates passed and SDK cross-compile was skipped."
           {
             echo "### AX615 CI Summary"
             echo "- Static gates (\`check_platform_consistency.sh\`, \`check_layer_rules.sh\`): **PASS**"
-            echo "- Cross-compile: **SKIPPED** (set repository variable \`AX615_SDK_URL\` pointing to an AX615 SDK bundle to enable)"
+            echo "- Cross-compile: **SKIPPED** (set repository variables \`AX_DEPS_REPO\` and \`AX_DEPS_TAG\` pointing to the SDK dependency release, plus secret \`AX_SDK_TOKEN\` if private)"
           } >> "$GITHUB_STEP_SUMMARY"

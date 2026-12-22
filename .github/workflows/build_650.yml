@@ -23,18 +23,29 @@ jobs:
           ls -1 data/ini/ax650/*.ini
 
       - name: Cache ARM64 GNU toolchain
-        if: ${{ vars.AX650_SDK_URL != '' }}
+        if: ${{ (vars.AX_DEPS_REPO != '' && vars.AX_DEPS_TAG != '') || vars.AX650_SDK_URL != '' }}
         uses: actions/cache@v4
         with:
           path: ${{ github.workspace }}/.ci/toolchains/gcc-arm-9.2-2019.12-x86_64-aarch64-none-linux-gnu
           key: ${{ runner.os }}-gcc-arm-9.2-2019.12-aarch64-none-linux-gnu-v1
 
+      - name: Cache AX650 SDK bundle
+        if: ${{ vars.AX_DEPS_REPO != '' && vars.AX_DEPS_TAG != '' }}
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.ci/sdk-cache/ax650
+          key: ${{ runner.os }}-ax650-sdk-${{ vars.AX_DEPS_REPO || 'url' }}-${{ vars.AX_DEPS_TAG || 'custom' }}-${{ vars.AX650_SDK_ASSET || 'default' }}-v1
+
       - name: Build AX650 with SDK
-        if: ${{ vars.AX650_SDK_URL != '' }}
+        if: ${{ (vars.AX_DEPS_REPO != '' && vars.AX_DEPS_TAG != '') || vars.AX650_SDK_URL != '' }}
         env:
+          DEPS_REPO: ${{ vars.AX_DEPS_REPO }}
+          DEPS_TAG: ${{ vars.AX_DEPS_TAG }}
+          SDK_ASSET: ${{ vars.AX650_SDK_ASSET || 'ax650_sdk_ci_*.tar.xz' }}
           SDK_URL: ${{ vars.AX650_SDK_URL }}
           SDK_PROJECT: ${{ vars.AX650_PROJECT || 'AX650_emmc' }}
           SDK_TOKEN: ${{ secrets.AX_SDK_TOKEN }}
+          GH_TOKEN: ${{ secrets.AX_SDK_TOKEN || github.token }}
         run: |
           set -euo pipefail
           toolchain_root="${GITHUB_WORKSPACE}/.ci/toolchains"
@@ -48,14 +59,29 @@ jobs:
           export PATH="${toolchain_dir}/bin:${PATH}"
           aarch64-none-linux-gnu-gcc --version
 
+          sdk_cache="${GITHUB_WORKSPACE}/.ci/sdk-cache/ax650"
+          mkdir -p "${sdk_cache}"
+          sdk_archive="$(find "${sdk_cache}" -maxdepth 1 -type f \( -name '*.tar*' -o -name '*.tgz' \) | head -n 1)"
+          if [ -z "${sdk_archive}" ]; then
+            if [ -n "${DEPS_REPO}" ] && [ -n "${DEPS_TAG}" ]; then
+              gh release download "${DEPS_TAG}" -R "${DEPS_REPO}" -p "${SDK_ASSET}" -D "${sdk_cache}" --clobber
+            else
+              curl_args=(-fSL --retry 3)
+              if [ -n "${SDK_TOKEN}" ]; then
+                curl_args+=(-H "Authorization: Bearer ${SDK_TOKEN}")
+              fi
+              if [[ "${SDK_URL}" == https://api.github.com/* ]]; then
+                curl_args+=(-H "Accept: application/octet-stream")
+              fi
+              curl "${curl_args[@]}" -o "${sdk_cache}/ax650_sdk.tar" "${SDK_URL}"
+            fi
+            sdk_archive="$(find "${sdk_cache}" -maxdepth 1 -type f \( -name '*.tar*' -o -name '*.tgz' \) | head -n 1)"
+          fi
+          test -n "${sdk_archive}"
+
           sdk_dir="${RUNNER_TEMP}/ax650_sdk"
           mkdir -p "${sdk_dir}"
-          auth_args=()
-          if [ -n "${SDK_TOKEN}" ]; then
-            auth_args=(-H "Authorization: Bearer ${SDK_TOKEN}")
-          fi
-          curl -fSL --retry 3 "${auth_args[@]}" -o "${RUNNER_TEMP}/ax650_sdk.tar" "${SDK_URL}"
-          tar -xf "${RUNNER_TEMP}/ax650_sdk.tar" -C "${sdk_dir}"
+          tar -xf "${sdk_archive}" -C "${sdk_dir}"
 
           sdk_root="$(find "${sdk_dir}" -maxdepth 2 -type d -name build -printf '%h\n' | head -n 1)"
           test -n "${sdk_root}"
@@ -64,14 +90,32 @@ jobs:
           make SDK_ROOT="${sdk_root}" p="${SDK_PROJECT}" clean all -j"$(nproc)"
           artifact="$(make -s SDK_ROOT="${sdk_root}" p="${SDK_PROJECT}" print-artifact)"
           test -f "${artifact}"
-          file "${artifact}"
+          info="$(file "${artifact}")"
+          echo "${info}"
+
+          mkdir -p "${RUNNER_TEMP}/artifact"
+          cp -f "${artifact}" "${RUNNER_TEMP}/artifact/flex_vision"
+          {
+            echo "### AX650 CI Summary"
+            echo "- Static gates: **PASS**"
+            echo "- Cross-compile (\`p=${SDK_PROJECT}\`): **PASS**"
+            echo "- Artifact: \`${info}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload AX650 binary
+        if: ${{ (vars.AX_DEPS_REPO != '' && vars.AX_DEPS_TAG != '') || vars.AX650_SDK_URL != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: flex_vision-ax650
+          path: ${{ runner.temp }}/artifact/flex_vision
+          retention-days: 14
 
       - name: Cross-compile status notice
-        if: ${{ vars.AX650_SDK_URL == '' }}
+        if: ${{ (vars.AX_DEPS_REPO == '' || vars.AX_DEPS_TAG == '') && vars.AX650_SDK_URL == '' }}
         run: |
-          echo "::notice::AX650_SDK_URL repository variable is not set; static platform/layer gates passed and SDK cross-compile was skipped."
+          echo "::notice::AX_DEPS_REPO/AX_DEPS_TAG (or AX650_SDK_URL) not set; static platform/layer gates passed and SDK cross-compile was skipped."
           {
             echo "### AX650 CI Summary"
             echo "- Static gates (\`check_platform_consistency.sh\`, \`check_layer_rules.sh\`): **PASS**"
-            echo "- Cross-compile: **SKIPPED** (set repository variable \`AX650_SDK_URL\` pointing to an AX650 V3.x SDK bundle to enable)"
+            echo "- Cross-compile: **SKIPPED** (set repository variables \`AX_DEPS_REPO\` and \`AX_DEPS_TAG\` pointing to the SDK dependency release, plus secret \`AX_SDK_TOKEN\` if private)"
           } >> "$GITHUB_STEP_SUMMARY"
